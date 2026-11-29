@@ -97,21 +97,10 @@ extension AppViewModel {
         return configService.selectedConfig
     }
 
-    func configuredProxyPortsForPresentation() -> ProxyPortValues? {
-        guard !isRemoteTarget else { return nil }
-        return try? resolvedProxyPorts()
-    }
-
-    func proxyPortsForPresentation(_ runtimeConfig: ConfigSnapshot) -> ProxyPortValues {
-        configuredProxyPortsForPresentation() ?? ProxyPortValues(config: runtimeConfig)
-    }
-
-    func editableSettingsSnapshotForPresentation(_ runtimeConfig: ConfigSnapshot)
-        -> EditableSettingsSnapshot
-    {
-        let snapshot = EditableSettingsSnapshot(config: runtimeConfig)
-        guard let ports = configuredProxyPortsForPresentation() else { return snapshot }
-        return snapshot.withProxyPorts(ports)
+    var proxyPortPresentationSource: ConfigProxyPortCache.Source {
+        ConfigProxyPortCache.Source(
+            effective: self.dashboardEffectiveRecord.flatMap { self.effectiveConfigTransaction.currentFile($0) },
+            selected: self.configService.selectedConfig)
     }
 
     func applyRuntimeProxyPorts(configURL: URL) async throws {
@@ -350,7 +339,7 @@ extension AppViewModel {
         guard shouldSync, isSystemProxyEnabled else { return nil }
         do {
             let config: ConfigSnapshot = try await self.clientOrThrow().request(.getConfigs)
-            return systemProxyPorts(from: config)
+            return self.systemProxyPorts(from: config)
         } catch {
             return currentSystemProxyPortsFromState()
         }
@@ -392,11 +381,14 @@ extension AppViewModel {
 
     func reconcileEditableSettingsWithRuntimeConfig() async {
         do {
-            let config = try await self.fetchRuntimeConfigSnapshot()
-            let incoming = self.editableSettingsSnapshotForPresentation(config)
+            let (config, configuredPorts) = try await self.fetchRuntimeConfigAndPorts()
+            let snapshot = EditableSettingsSnapshot(config: config)
+            let incoming = configuredPorts.map { snapshot.withProxyPorts($0) } ?? snapshot
             self.applyEditableSettingsSnapshotToUI(incoming)
             self.lastSyncedEditableSettings = incoming
             self.persistEditableSettingsSnapshot()
+        } catch is CancellationError {
+            return
         } catch {
             appendLog(level: "error", message: "Settings reconciliation failed: \(error.localizedDescription)")
         }
@@ -451,8 +443,10 @@ extension AppViewModel {
         fields: [(ReferenceWritableKeyPath<AppViewModel, Value>, KeyPath<EditableSettingsSnapshot, Value>)])
     {
         for (stateKeyPath, snapshotKeyPath) in fields {
-            guard self[keyPath: stateKeyPath] == previous[keyPath: snapshotKeyPath] else { continue }
-            self[keyPath: stateKeyPath] = incoming[keyPath: snapshotKeyPath]
+            let current = self[keyPath: stateKeyPath]
+            let next = incoming[keyPath: snapshotKeyPath]
+            guard current == previous[keyPath: snapshotKeyPath], current != next else { continue }
+            self[keyPath: stateKeyPath] = next
         }
     }
 }

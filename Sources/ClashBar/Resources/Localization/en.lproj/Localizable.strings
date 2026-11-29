@@ -1,6 +1,7 @@
 "ui.tab.proxy" = "Node";
 "ui.menu.quick" = "Quick Actions";
 "ui.tab.rules" = "Rule";
+"ui.tab.service_check" = "Check";
 "ui.tab.connections" = "Connection";
 "ui.tab.logs" = "Log";
 "ui.tab.system" = "Setting";

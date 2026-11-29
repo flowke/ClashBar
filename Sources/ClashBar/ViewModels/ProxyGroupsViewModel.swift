@@ -3,12 +3,7 @@ import SwiftUI
 
 @MainActor
 final class ProxyGroupsViewModel: ObservableObject {
-    @Published var currentTab: RootTab = .proxy
     @Published private(set) var filteredProxyGroups: [ProxyGroup] = []
-
-    func syncCurrentTab(_ tab: RootTab) {
-        self.currentTab = tab
-    }
 
     func updateFilteredProxyGroups(from groups: [ProxyGroup], hideHiddenGroups: Bool, currentMode: CoreMode) {
         let nextGroups = groups.filter { group in

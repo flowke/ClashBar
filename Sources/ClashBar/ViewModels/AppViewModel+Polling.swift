@@ -9,6 +9,7 @@ extension AppViewModel {
     }
 
     func cancelPolling() {
+        self.runtimeRefreshGeneration += 1
         self.teardownStreams()
     }
 
@@ -115,11 +116,11 @@ extension AppViewModel {
 
     func setActiveMenuTab(_ tab: RootTab) {
         let changed = activeMenuTab != tab
-        activeMenuTab = tab
+        if changed { activeMenuTab = tab }
         self.updateDataAcquisitionPolicy()
 
         guard changed else { return }
-        self.scheduleRefreshForActivatedTab(tab)
+        if self.isPanelPresented { self.scheduleRefreshForActivatedTab(tab) }
     }
 
     private func scheduleRefreshForActivatedTab(_ tab: RootTab) {
@@ -206,6 +207,8 @@ extension AppViewModel {
             }
         case .rules:
             await refreshProvidersAndRules()
+        case .serviceCheck:
+            break
         case .connections:
             await self.refreshConnections()
         case .logs:
@@ -231,6 +234,7 @@ extension AppViewModel {
 
     private func refreshMediumFrequency() async {
         await runRefresh {
+            let context = self.runtimeRefreshContext
             let client = try self.clientOrThrow()
             async let versionTask: VersionInfo = client.request(.version)
             async let configTask: ConfigSnapshot = client.request(.getConfigs)
@@ -245,42 +249,76 @@ extension AppViewModel {
                     proxyGroupsTask,
                     providersTask)
 
-                self.version = versionInfo.version
-                self.applyRuntimeConfigSnapshot(configSnapshot)
+                let ports = try await self.resolvePresentationPorts(for: context)
+                if self.version != versionInfo.version { self.version = versionInfo.version }
+                self.applyRuntimeConfigSnapshot(configSnapshot, configuredPorts: ports)
                 self.noteProxyProvidersAPIAvailability(error: providersResult.error)
                 self.applyProxyGroupsResponse(
                     resolvedGroups,
                     proxyProviders: providersResult.providers)
             } else {
                 let (versionInfo, configSnapshot) = try await (versionTask, configTask)
-                self.version = versionInfo.version
-                self.applyRuntimeConfigSnapshot(configSnapshot)
+                let ports = try await self.resolvePresentationPorts(for: context)
+                if self.version != versionInfo.version { self.version = versionInfo.version }
+                self.applyRuntimeConfigSnapshot(configSnapshot, configuredPorts: ports)
             }
         }
     }
 
     func fetchRuntimeConfigSnapshot() async throws -> ConfigSnapshot {
-        let client = try clientOrThrow()
-        let config: ConfigSnapshot = try await client.request(.getConfigs)
-        self.applyRuntimeConfigSnapshot(config)
-        return config
+        try await self.fetchRuntimeConfigAndPorts().config
     }
 
-    private func applyRuntimeConfigSnapshot(_ config: ConfigSnapshot) {
-        let presentationPorts = self.proxyPortsForPresentation(config)
-        let remoteMode = normalizeMode(config.mode)
-        if let remoteMode {
+    func fetchRuntimeConfigAndPorts() async throws -> (config: ConfigSnapshot, configuredPorts: ProxyPortValues?) {
+        let context = self.runtimeRefreshContext
+        let client = try clientOrThrow()
+        let config: ConfigSnapshot = try await client.request(.getConfigs)
+        let ports = try await self.resolvePresentationPorts(for: context)
+        self.applyRuntimeConfigSnapshot(config, configuredPorts: ports)
+        return (config, ports)
+    }
+
+    private struct RuntimeRefreshContext: Equatable {
+        let generation: Int
+        let controller: String
+        let secret: String?
+        let localPortSource: ConfigProxyPortCache.Source?
+    }
+
+    private var runtimeRefreshContext: RuntimeRefreshContext {
+        RuntimeRefreshContext(
+            generation: self.runtimeRefreshGeneration,
+            controller: self.controller,
+            secret: self.controllerSecret,
+            localPortSource: self.isRemoteTarget ? nil : self.proxyPortPresentationSource)
+    }
+
+    private func resolvePresentationPorts(for context: RuntimeRefreshContext) async throws -> ProxyPortValues? {
+        try Task.checkCancellation()
+        guard context == self.runtimeRefreshContext else { throw CancellationError() }
+        guard let source = context.localPortSource else { return nil }
+        if let manualProxyPorts { return manualProxyPorts }
+
+        let ports = await self.configProxyPortCache.ports(for: source)
+        try Task.checkCancellation()
+        guard context == self.runtimeRefreshContext else { throw CancellationError() }
+        return self.manualProxyPorts ?? ports
+    }
+
+    private func applyRuntimeConfigSnapshot(_ config: ConfigSnapshot, configuredPorts: ProxyPortValues?) {
+        let presentationPorts = configuredPorts ?? ProxyPortValues(config: config)
+        if let remoteMode = normalizeMode(config.mode), self.currentMode != remoteMode {
             currentMode = remoteMode
         }
-        logLevel = config.logLevel ?? logLevel
+        if let level = config.logLevel, self.logLevel != level { self.logLevel = level }
 
-        port = presentationPorts.port
-        socksPort = presentationPorts.socksPort
-        redirPort = presentationPorts.redirPort
-        tproxyPort = presentationPorts.tproxyPort
-        mixedPort = presentationPorts.mixedPort
+        if self.port != presentationPorts.port { self.port = presentationPorts.port }
+        if self.socksPort != presentationPorts.socksPort { self.socksPort = presentationPorts.socksPort }
+        if self.redirPort != presentationPorts.redirPort { self.redirPort = presentationPorts.redirPort }
+        if self.tproxyPort != presentationPorts.tproxyPort { self.tproxyPort = presentationPorts.tproxyPort }
+        if self.mixedPort != presentationPorts.mixedPort { self.mixedPort = presentationPorts.mixedPort }
 
-        tunStack = config.tun?.stack?.trimmedNonEmpty ?? tunStack
+        if let stack = config.tun?.stack?.trimmedNonEmpty, self.tunStack != stack { self.tunStack = stack }
 
         if !self.isRemoteTarget, let externalController = config.externalController {
             applyExternalControllerFromConfig(externalController)
@@ -290,7 +328,8 @@ extension AppViewModel {
                 hasURL: config.externalUIURL.trimmedNonEmpty != nil,
                 name: config.externalUIName)
         }
-        syncEditableSettings(from: config)
+        let settings = EditableSettingsSnapshot(config: config)
+        self.syncEditableSettings(configuredPorts.map { settings.withProxyPorts($0) } ?? settings)
         refreshLogsStreamLevelIfNeeded()
     }
 
@@ -379,6 +418,8 @@ extension AppViewModel {
             }
         case .rules:
             await refreshProvidersAndRules()
+        case .serviceCheck:
+            break
         case .system:
             if !self.isRemoteTarget {
                 await self.refreshSystemProxyStatus()
@@ -616,6 +657,8 @@ extension AppViewModel {
                 self.apiStatus = .healthy
             }
             self.lastAPIRefreshErrorFingerprint = nil
+        } catch is CancellationError {
+            return
         } catch {
             guard !Task.isCancelled else { return }
             if self.apiStatus != .degraded {

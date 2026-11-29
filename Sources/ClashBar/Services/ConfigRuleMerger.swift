@@ -1,7 +1,7 @@
 import Foundation
 import Yams
 
-struct ProxyPortValues: Codable, Equatable {
+struct ProxyPortValues: Codable, Equatable, Sendable {
     var port: Int
     var socksPort: Int
     var mixedPort: Int
@@ -68,6 +68,53 @@ struct ProxyPortValues: Codable, Equatable {
             port: value("port"), socksPort: value("socks-port"),
             mixedPort: hasProxyPort ? value("mixed-port") : 7890,
             redirPort: value("redir-port"), tproxyPort: value("tproxy-port"))
+    }
+}
+
+actor ConfigProxyPortCache {
+    struct Source: Equatable, Sendable {
+        let effective: URL?
+        let selected: URL?
+    }
+
+    private struct Revision: Equatable {
+        let url: URL
+        let volume: UInt64
+        let fileNumber: UInt64
+        let size: UInt64
+        let modified: Date
+
+        init?(_ url: URL) {
+            guard let attributes = try? FileManager.default.attributesOfItem(atPath: url.path),
+                  let volume = attributes[.systemNumber] as? NSNumber,
+                  let fileNumber = attributes[.systemFileNumber] as? NSNumber,
+                  let size = attributes[.size] as? NSNumber,
+                  let modified = attributes[.modificationDate] as? Date else { return nil }
+            self.url = url
+            self.volume = volume.uint64Value
+            self.fileNumber = fileNumber.uint64Value
+            self.size = size.uint64Value
+            self.modified = modified
+        }
+    }
+
+    private var cached: (revision: Revision, ports: ProxyPortValues)?
+
+    func ports(for source: Source) -> ProxyPortValues? {
+        guard !Task.isCancelled else { return nil }
+        let effective = source.effective.flatMap { FileManager.default.fileExists(atPath: $0.path) ? $0 : nil }
+        guard let url = effective ?? source.selected else { return nil }
+        // Resolve symlinks before checking identity: edits to the target also invalidate the entry.
+        let resolvedURL = url.resolvingSymlinksInPath()
+        let revision = Revision(resolvedURL)
+        if let revision, let cached, cached.revision == revision { return cached.ports }
+
+        let ports = try? ProxyPortValues.fromConfig(Data(contentsOf: resolvedURL))
+        // An edit can replace the file while it is being read. Only cache a stable read.
+        if let ports, let revision, revision == Revision(resolvedURL) {
+            self.cached = (revision, ports)
+        }
+        return ports
     }
 }
 

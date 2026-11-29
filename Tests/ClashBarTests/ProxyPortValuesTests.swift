@@ -1,6 +1,7 @@
 import XCTest
 @testable import ClashBar
 
+@MainActor
 final class ProxyPortValuesTests: XCTestCase {
     private func parse(_ yaml: String) throws -> ProxyPortValues {
         try ProxyPortValues.fromConfig(Data(yaml.utf8))
@@ -39,5 +40,35 @@ final class ProxyPortValuesTests: XCTestCase {
         XCTAssertEqual(mismatch?.expected, 7890)
         XCTAssertEqual(mismatch?.actual, 0)
         XCTAssertNil(ProxyPortValues.firstMismatch(in: desired.patch, actual: desired))
+    }
+
+    func testPresentationPortsFollowEffectiveFileReplacementAndRemoval() async throws {
+        let directory = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: false)
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let selected = directory.appendingPathComponent("base.yaml")
+        let effective = directory.appendingPathComponent("effective.yaml")
+        try Data("mixed-port: 7890\n".utf8).write(to: selected)
+
+        let cache = ConfigProxyPortCache()
+        let source = ConfigProxyPortCache.Source(effective: effective, selected: selected)
+        var ports = await cache.ports(for: source)
+        XCTAssertEqual(ports?.mixedPort, 7890)
+
+        try Data("mixed-port: 7891\n".utf8).write(to: effective)
+        ports = await cache.ports(for: source)
+        XCTAssertEqual(ports?.mixedPort, 7891)
+
+        try Data("mixed-port: 7892\n".utf8).write(to: effective, options: .atomic)
+        ports = await cache.ports(for: source)
+        XCTAssertEqual(ports?.mixedPort, 7892)
+
+        try Data("mixed-port: fail\n".utf8).write(to: effective)
+        ports = await cache.ports(for: source)
+        XCTAssertNil(ports)
+
+        try FileManager.default.removeItem(at: effective)
+        ports = await cache.ports(for: source)
+        XCTAssertEqual(ports?.mixedPort, 7890)
     }
 }

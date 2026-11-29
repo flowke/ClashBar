@@ -14,10 +14,6 @@ extension MenuBarRootView {
             self.isMode ? "mode-segmented-selection-background" : "tab-segmented-selection-background"
         }
 
-        var selectionIndicatorID: String {
-            self.isMode ? "mode-segmented-selection-indicator" : "tab-segmented-selection-indicator"
-        }
-
         var indicatorWidth: CGFloat {
             self.isMode ? 0 : 16
         }
@@ -280,47 +276,50 @@ extension MenuBarRootView {
     }
 
     var topTabs: some View {
-        HStack(spacing: T.space2) {
-            ForEach(RootTab.allCases, id: \.self) { tab in
+        let tabs = RootTab.allCases
+        let style = SegmentedControlStyle.tab
+        let segmentWidth = (self.contentWidth - T.space2 * CGFloat(tabs.count - 1)) / CGFloat(tabs.count)
+        let selectedIndex = tabs.firstIndex(of: self.appViewModel.activeMenuTab) ?? 0
+
+        return HStack(spacing: T.space2) {
+            ForEach(tabs, id: \.self) { tab in
                 self.tabSegmentButton(tab)
+                    .frame(width: segmentWidth)
             }
         }
         .frame(width: contentWidth)
+        .overlay(alignment: .bottomLeading) {
+            Capsule(style: .continuous)
+                .fill(self.segmentedAccentColor(style: style))
+                .frame(width: style.indicatorWidth, height: 2)
+                .padding(.bottom, style.indicatorBottomPadding)
+                .offset(x: (segmentWidth - style.indicatorWidth) / 2 + CGFloat(selectedIndex) * (segmentWidth + T.space2))
+                .animation(self.reduceMotion ? nil : .snappy(duration: 0.18), value: selectedIndex)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
     }
 
     func tabSegmentButton(_ tab: RootTab) -> some View {
         let style = SegmentedControlStyle.tab
-        let selected = self.rootViewModel.currentTab == tab
+        let selected = self.appViewModel.activeMenuTab == tab
         let hovered = hoveredTab == tab
 
         return Button {
-            guard self.rootViewModel.currentTab != tab else { return }
-            withAnimation(.snappy(duration: 0.18)) {
-                self.rootViewModel.syncCurrentTab(tab)
-            }
+            self.selectTab(tab, animateIndicator: true)
         } label: {
-            ZStack(alignment: .bottom) {
-                Text(self.tr(tab.titleKey))
-                    .font(.app(size: T.FontSize.body, weight: selected ? .semibold : .medium))
-                    .lineLimit(1)
-                    .minimumScaleFactor(T.minimumScale)
-                    .foregroundStyle(self.segmentedLabelColor(style: style, selected: selected, hovered: hovered))
-                    .frame(maxWidth: .infinity)
-                    .frame(height: style.rowHeight)
-
-                if selected {
-                    Capsule(style: .continuous)
-                        .fill(self.segmentedAccentColor(style: style))
-                        .frame(width: style.indicatorWidth, height: 2)
-                        .padding(.bottom, style.indicatorBottomPadding)
-                        .matchedGeometryEffect(id: style.selectionIndicatorID, in: self.segmentedSelectionNamespace)
-                }
-            }
-            .contentShape(Rectangle())
+            Text(self.tr(tab.titleKey))
+                .font(.app(size: T.FontSize.body, weight: selected ? .semibold : .medium))
+                .lineLimit(1)
+                .minimumScaleFactor(T.minimumScale)
+                .foregroundStyle(self.segmentedLabelColor(style: style, selected: selected, hovered: hovered))
+                .frame(maxWidth: .infinity)
+                .frame(height: style.rowHeight)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
         .onHover { hoveredTab = self.nextHovered(current: hoveredTab, target: tab, isHovering: $0) }
-        .animation(.snappy(duration: 0.18), value: self.rootViewModel.currentTab)
         .animation(.easeOut(duration: 0.12), value: hoveredTab)
     }
 

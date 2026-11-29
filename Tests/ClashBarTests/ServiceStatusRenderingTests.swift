@@ -62,6 +62,54 @@ final class ServiceStatusRenderingTests: XCTestCase {
         XCTAssertEqual(model.results[ServiceEndpoint.builtIns[0].id]?.current.state, .cancelled)
     }
 
+    func testMenuBarCheckFitsAndContinuesAfterPanelAndDashboardClose() async throws {
+        _ = NSApplication.shared
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(
+            "clashbar-menu-status-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: root) }
+        let app = try makeApp(root: root)
+        let model = app.serviceStatusStore
+        model.observe(app: app)
+
+        try render("menu-bar-status", width: 344, view: MenuBarServiceStatusTabView(appViewModel: app, model: model))
+
+        let menuWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 360, height: 650),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        menuWindow.contentView = NSHostingView(rootView: MenuBarServiceStatusTabView(appViewModel: app, model: model))
+        menuWindow.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+        menuWindow.orderFrontRegardless()
+        let dashboardWindow = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 900, height: 700),
+            styleMask: [.titled], backing: .buffered, defer: false)
+        dashboardWindow.contentView = NSHostingView(
+            rootView: DashboardServiceStatusView(appViewModel: app, model: model))
+        dashboardWindow.setFrameOrigin(NSPoint(x: -10000, y: -10000))
+        dashboardWindow.orderFrontRegardless()
+        defer {
+            menuWindow.orderOut(nil)
+            menuWindow.contentView = nil
+            dashboardWindow.orderOut(nil)
+            dashboardWindow.contentView = nil
+        }
+
+        menuWindow.contentView?.layoutSubtreeIfNeeded()
+        dashboardWindow.contentView?.layoutSubtreeIfNeeded()
+        model.start(checker: RenderingServiceChecker(), continuesAfterDashboardCloses: true)
+        try await waitUntil { model.activeServiceCount == model.services.count }
+
+        app.isDashboardPresented = false
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(model.isRunning, "Closing Dashboard must not cancel a check started from the menu bar")
+
+        menuWindow.contentView = NSHostingView(rootView: Color.clear)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertTrue(model.isRunning, "Closing the menu panel must not cancel its check")
+
+        model.cancel()
+        try await waitUntil { !model.isRunning }
+    }
+
     private func render<V: View>(_ name: String, width: CGFloat, view: V) throws {
         let window = DashboardWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: 800),
                                      styleMask: [.titled, .closable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)

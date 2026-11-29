@@ -147,7 +147,7 @@ extension AppViewModel {
             onDecoded: { [weak self] (snapshot: MemorySnapshot) in
                 guard let self else { return }
                 memory = snapshot
-                self.dashboardMemoryAvailable = true
+                if !self.dashboardMemoryAvailable { self.dashboardMemoryAvailable = true }
             })
     }
 
@@ -160,7 +160,7 @@ extension AppViewModel {
             onDecoded: { [weak self] (snapshot: ConnectionsSnapshot) in
                 guard let self else { return }
                 self.applyConnectionsSnapshot(snapshot)
-                self.dashboardConnectionsAvailable = true
+                if !self.dashboardConnectionsAvailable { self.dashboardConnectionsAvailable = true }
             })
         currentConnectionsStreamIntervalMilliseconds = intervalMilliseconds
     }
@@ -240,7 +240,7 @@ extension AppViewModel {
 
     private func applyTrafficSnapshot(_ snapshot: TrafficSnapshot) {
         self.traffic = snapshot
-        self.dashboardTrafficAvailable = true
+        if !self.dashboardTrafficAvailable { self.dashboardTrafficAvailable = true }
         self.appendTrafficHistory(up: snapshot.up, down: snapshot.down)
         guard self.isPanelPresented || self.isDashboardPresented else { return }
         self.updateTrafficTotals(from: snapshot)

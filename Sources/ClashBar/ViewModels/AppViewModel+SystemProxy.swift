@@ -221,12 +221,20 @@ extension AppViewModel {
         let previousReason = self.systemProxyHelperFailureReason
         let previousMessage = self.systemProxyHelperFailureMessage
 
-        self.systemProxyHelperInstalled = snapshot.helperInstalled
-        self.systemProxyHelperProcessRunning = snapshot.processRunning
-        self.systemProxyHelperInstalledVersion = snapshot.installedVersion
-        self.systemProxyHelperExpectedVersion = snapshot.expectedVersion
-        self.systemProxyHelperFailureReason = snapshot.failureReason
-        self.systemProxyHelperFailureMessage = snapshot.rawMessage
+        if self.systemProxyHelperInstalled != snapshot.helperInstalled {
+            self.systemProxyHelperInstalled = snapshot.helperInstalled
+        }
+        if self.systemProxyHelperProcessRunning != snapshot.processRunning {
+            self.systemProxyHelperProcessRunning = snapshot.processRunning
+        }
+        if self.systemProxyHelperInstalledVersion != snapshot.installedVersion {
+            self.systemProxyHelperInstalledVersion = snapshot.installedVersion
+        }
+        if self.systemProxyHelperExpectedVersion != snapshot.expectedVersion {
+            self.systemProxyHelperExpectedVersion = snapshot.expectedVersion
+        }
+        if previousReason != snapshot.failureReason { self.systemProxyHelperFailureReason = snapshot.failureReason }
+        if previousMessage != snapshot.rawMessage { self.systemProxyHelperFailureMessage = snapshot.rawMessage }
 
         guard let failureReason = snapshot.failureReason else { return }
 
@@ -308,7 +316,7 @@ extension AppViewModel {
     }
 
     func systemProxyPorts(from config: ConfigSnapshot) -> SystemProxyPorts {
-        if let configured = self.configuredProxyPortsForPresentation() {
+        if !self.isRemoteTarget, let configured = try? self.resolvedProxyPorts() {
             return Self.resolveSystemProxyPorts(
                 mixedPort: configured.mixedPort,
                 httpPort: configured.port,

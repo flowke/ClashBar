@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T16:38:21Z",
-  "updated_at": "2026-11-26T16:06:32Z",
+  "updated_at": "2026-11-29T06:12:42Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -65,9 +65,9 @@
     },
     "CHANGELOG.md": {
       "role": "index",
-      "sha256": "f0ed7a0f45c23964ad3aa0ba6431d16a477f550afb79e6b7292f2655d2c5afb9",
-      "size": 69529,
-      "normalized_sha256": "f0ed7a0f45c23964ad3aa0ba6431d16a477f550afb79e6b7292f2655d2c5afb9"
+      "sha256": "3e6f1262d31919d3255908d49ac8420ddc8d3613f9aed5845d59362b246fd902",
+      "size": 70328,
+      "normalized_sha256": "3e6f1262d31919d3255908d49ac8420ddc8d3613f9aed5845d59362b246fd902"
     },
     "ClashBar-Pencil-Migrated.pen": {
       "role": "index",
@@ -250,9 +250,9 @@
     },
     "Sources/ClashBar/Core/UI/HeightReportingModifier.swift": {
       "role": "index",
-      "sha256": "fa5a73f7c3f8ff23ce5e2965ffa79326ac77a8e40f8c4ae56a6974db95895388",
-      "size": 579,
-      "normalized_sha256": "fa5a73f7c3f8ff23ce5e2965ffa79326ac77a8e40f8c4ae56a6974db95895388"
+      "sha256": "b26fe4caea0b7512a2379e3d9f29937f999f8e1eeedcfc73ffd320d4c3eae113",
+      "size": 420,
+      "normalized_sha256": "b26fe4caea0b7512a2379e3d9f29937f999f8e1eeedcfc73ffd320d4c3eae113"
     },
     "Sources/ClashBar/Core/UI/Localization.swift": {
       "role": "index",
@@ -554,15 +554,15 @@
     },
     "Sources/ClashBar/Resources/Localization/en.lproj/Localizable.strings": {
       "role": "index",
-      "sha256": "c5cca07e84483d65689f6c84e616eb889ab3172d4d6be41bc137feb6c8b2e038",
-      "size": 29031,
-      "normalized_sha256": "c5cca07e84483d65689f6c84e616eb889ab3172d4d6be41bc137feb6c8b2e038"
+      "sha256": "7a03902c1e5c24acf2dd3df445d8005b7c94333087fd9eb7786a93422b27b7b1",
+      "size": 29065,
+      "normalized_sha256": "7a03902c1e5c24acf2dd3df445d8005b7c94333087fd9eb7786a93422b27b7b1"
     },
     "Sources/ClashBar/Resources/Localization/zh-Hans.lproj/Localizable.strings": {
       "role": "index",
-      "sha256": "1e43631fbc4720a9ab8779135814a0793e89cd0e99dff4a561ea24713df069c2",
-      "size": 28652,
-      "normalized_sha256": "1e43631fbc4720a9ab8779135814a0793e89cd0e99dff4a561ea24713df069c2"
+      "sha256": "90a1b1456eb15f45b7db22a2d1fb524f5367e47216a4eae7b3e890c604bb07aa",
+      "size": 28687,
+      "normalized_sha256": "90a1b1456eb15f45b7db22a2d1fb524f5367e47216a4eae7b3e890c604bb07aa"
     },
     "Sources/ClashBar/Resources/WebUI/metacubexd/compressed-dist.tgz": {
       "role": "index",
@@ -607,9 +607,9 @@
     },
     "Sources/ClashBar/Services/ConfigRuleMerger.swift": {
       "role": "index",
-      "sha256": "af3380bc6a17a0029b1de50b7b3d7ae5da32f91b804087bd0dd18ba0b42498b5",
-      "size": 13446,
-      "normalized_sha256": "af3380bc6a17a0029b1de50b7b3d7ae5da32f91b804087bd0dd18ba0b42498b5"
+      "sha256": "8d5cdaae1200b448b819bb4978b1c92136bebfbbd1d95b92373ef59fc9ea1d27",
+      "size": 15394,
+      "normalized_sha256": "8d5cdaae1200b448b819bb4978b1c92136bebfbbd1d95b92373ef59fc9ea1d27"
     },
     "Sources/ClashBar/Services/ConfigService.swift": {
       "role": "index",
@@ -763,9 +763,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Polling.swift": {
       "role": "index",
-      "sha256": "6d5776b9594aa80bdbd6d9d48c48823ff3142645778235ef048e5aa4d70990ad",
-      "size": 23778,
-      "normalized_sha256": "6d5776b9594aa80bdbd6d9d48c48823ff3142645778235ef048e5aa4d70990ad"
+      "sha256": "f3bbfdb7e264175045c75a5338b16ab38b8ab183a02b919f322324eff067f492",
+      "size": 26400,
+      "normalized_sha256": "f3bbfdb7e264175045c75a5338b16ab38b8ab183a02b919f322324eff067f492"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Providers.swift": {
       "role": "index",
@@ -799,27 +799,27 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Settings.swift": {
       "role": "index",
-      "sha256": "3fc43f525ee407647740d55a694606124d59b4e8804170523f188f983b812625",
-      "size": 11613,
-      "normalized_sha256": "3fc43f525ee407647740d55a694606124d59b4e8804170523f188f983b812625"
+      "sha256": "e4950566bf9417d4c7d630bd7b95e43effbbe150790fa059fa648797fcaddbd0",
+      "size": 11602,
+      "normalized_sha256": "e4950566bf9417d4c7d630bd7b95e43effbbe150790fa059fa648797fcaddbd0"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+SettingsPatch.swift": {
       "role": "index",
-      "sha256": "11c623ec9d7e1d166c201b62b892908d45eb2e7e9c8b6a21c1b51eceeaeb5bdc",
-      "size": 18876,
-      "normalized_sha256": "11c623ec9d7e1d166c201b62b892908d45eb2e7e9c8b6a21c1b51eceeaeb5bdc"
+      "sha256": "420b51a78df753e5da6fd7cd4ed2a0b3460275eb9f7b1918d78209db296a7518",
+      "size": 18710,
+      "normalized_sha256": "420b51a78df753e5da6fd7cd4ed2a0b3460275eb9f7b1918d78209db296a7518"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Streams.swift": {
       "role": "index",
-      "sha256": "379cde53c8326f46957b0469d785a6f3129ef2fe088c52fb3e22f2ee3eddb9b4",
-      "size": 11517,
-      "normalized_sha256": "379cde53c8326f46957b0469d785a6f3129ef2fe088c52fb3e22f2ee3eddb9b4"
+      "sha256": "8077c9eba3df013555602ea160ae190c296902ba4be7ee6fbfb7059400e9a7d4",
+      "size": 11637,
+      "normalized_sha256": "8077c9eba3df013555602ea160ae190c296902ba4be7ee6fbfb7059400e9a7d4"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+SystemProxy.swift": {
       "role": "index",
-      "sha256": "302fb305ea686c2296fbe895ad96bde944ba6808a5d482de54c4437696187685",
-      "size": 22281,
-      "normalized_sha256": "302fb305ea686c2296fbe895ad96bde944ba6808a5d482de54c4437696187685"
+      "sha256": "3b0533c33a2c8c38f7db5810eceb16aa310d33d12108a02b51b11d0d47eb9dbd",
+      "size": 22751,
+      "normalized_sha256": "3b0533c33a2c8c38f7db5810eceb16aa310d33d12108a02b51b11d0d47eb9dbd"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Tun.swift": {
       "role": "index",
@@ -841,9 +841,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel.swift": {
       "role": "index",
-      "sha256": "c85db62e0e982717e8d2eb47cd555d86bf679c7ab61757f4f05dcec82c9375b9",
-      "size": 26875,
-      "normalized_sha256": "c85db62e0e982717e8d2eb47cd555d86bf679c7ab61757f4f05dcec82c9375b9"
+      "sha256": "d42a50c5a04b4b6cae5a262018ac4b61aa63a3d8bb4634f5022ada41f3037990",
+      "size": 26966,
+      "normalized_sha256": "d42a50c5a04b4b6cae5a262018ac4b61aa63a3d8bb4634f5022ada41f3037990"
     },
     "Sources/ClashBar/ViewModels/AppViewModelTypes.swift": {
       "role": "index",
@@ -871,9 +871,9 @@
     },
     "Sources/ClashBar/ViewModels/ProxyGroupsViewModel.swift": {
       "role": "index",
-      "sha256": "184b31bb9a71856e8ad6a17a8002659abe8b29e210ce3a8b83250d5f19ae7f98",
-      "size": 806,
-      "normalized_sha256": "184b31bb9a71856e8ad6a17a8002659abe8b29e210ce3a8b83250d5f19ae7f98"
+      "sha256": "5c88efd6e6eed3eb22ec664118526b9952b31914a0877b95b0cefc4960a1e447",
+      "size": 679,
+      "normalized_sha256": "5c88efd6e6eed3eb22ec664118526b9952b31914a0877b95b0cefc4960a1e447"
     },
     "Sources/ClashBar/ViewModels/RulesViewModel.swift": {
       "role": "index",
@@ -883,9 +883,9 @@
     },
     "Sources/ClashBar/ViewModels/ServiceStatusViewModel.swift": {
       "role": "index",
-      "sha256": "551f792d786c7994d270df49bfe162daaeb9fe4212f125bf2a9fb336091289c2",
-      "size": 12858,
-      "normalized_sha256": "551f792d786c7994d270df49bfe162daaeb9fe4212f125bf2a9fb336091289c2"
+      "sha256": "ec9df201bf2f65224c6bf7c315a9849ce9bda91544725b425cc845a1de614fc8",
+      "size": 13602,
+      "normalized_sha256": "ec9df201bf2f65224c6bf7c315a9849ce9bda91544725b425cc845a1de614fc8"
     },
     "Sources/ClashBar/ViewModels/StatusBarViewModel.swift": {
       "role": "index",
@@ -955,9 +955,9 @@
     },
     "Sources/ClashBar/Views/Dashboard/DashboardServiceStatusView.swift": {
       "role": "index",
-      "sha256": "73d93bd9b0ac9788baff68cc265939d328dbd868eda16f3666b5424ada1263a0",
-      "size": 22756,
-      "normalized_sha256": "73d93bd9b0ac9788baff68cc265939d328dbd868eda16f3666b5424ada1263a0"
+      "sha256": "d33184a153a4473a695d94650e303730a25e35f817e9034011d28643ca376f7b",
+      "size": 22933,
+      "normalized_sha256": "d33184a153a4473a695d94650e303730a25e35f817e9034011d28643ca376f7b"
     },
     "Sources/ClashBar/Views/Dashboard/DashboardView.swift": {
       "role": "index",
@@ -997,27 +997,27 @@
     },
     "Sources/ClashBar/Views/MenuBar/ProxyTabView.swift": {
       "role": "index",
-      "sha256": "fa0091d31f9bd21b2af65d5b41671490a8784e7e61d34d398f4f1bf6a200600f",
-      "size": 43673,
-      "normalized_sha256": "fa0091d31f9bd21b2af65d5b41671490a8784e7e61d34d398f4f1bf6a200600f"
+      "sha256": "f98b16502a0a68387cc223648d4274a2a2bdf5d939615cf700b1e8a4dbdebbc7",
+      "size": 43763,
+      "normalized_sha256": "f98b16502a0a68387cc223648d4274a2a2bdf5d939615cf700b1e8a4dbdebbc7"
     },
     "Sources/ClashBar/Views/MenuBar/Root/MenuBarRoot+Layout.swift": {
       "role": "index",
-      "sha256": "2a67ec8f78386cde0ff828e98a606aef506b1591fe6a533738c66db0fa71b3bc",
-      "size": 2451,
-      "normalized_sha256": "2a67ec8f78386cde0ff828e98a606aef506b1591fe6a533738c66db0fa71b3bc"
+      "sha256": "e1d315d894ee48e9a3963bb079676ee6f048d7239b38ffd761a189284b7eaf47",
+      "size": 1553,
+      "normalized_sha256": "e1d315d894ee48e9a3963bb079676ee6f048d7239b38ffd761a189284b7eaf47"
     },
     "Sources/ClashBar/Views/MenuBar/Root/MenuBarRoot+ModeTabs.swift": {
       "role": "index",
-      "sha256": "995900e271149d081f1333ed53a0211932e0a2f17a2c81ad4a091c5a0321363a",
-      "size": 15896,
-      "normalized_sha256": "995900e271149d081f1333ed53a0211932e0a2f17a2c81ad4a091c5a0321363a"
+      "sha256": "8a285b68419ccbc05a28ff5d648b6f9e45822b68d3972a8e1164e548b475c250",
+      "size": 15989,
+      "normalized_sha256": "8a285b68419ccbc05a28ff5d648b6f9e45822b68d3972a8e1164e548b475c250"
     },
     "Sources/ClashBar/Views/MenuBar/Root/MenuBarRootView.swift": {
       "role": "index",
-      "sha256": "52400df8e569c4ac57dd85be22911b8ef6a559392000c3e35d888383fcd389ab",
-      "size": 11934,
-      "normalized_sha256": "52400df8e569c4ac57dd85be22911b8ef6a559392000c3e35d888383fcd389ab"
+      "sha256": "56a8a9611db7b73a3674af86f4cb2d8748918872816bdafb0b6640916acc3a21",
+      "size": 11914,
+      "normalized_sha256": "56a8a9611db7b73a3674af86f4cb2d8748918872816bdafb0b6640916acc3a21"
     },
     "Sources/ClashBar/Views/MenuBar/Root/RemoteMachineManagerView.swift": {
       "role": "index",
@@ -1030,6 +1030,12 @@
       "sha256": "31f3285aba292d96c00357348fe4103f58fd8815b5672f26ae5b8e39bdda415a",
       "size": 15573,
       "normalized_sha256": "31f3285aba292d96c00357348fe4103f58fd8815b5672f26ae5b8e39bdda415a"
+    },
+    "Sources/ClashBar/Views/MenuBar/ServiceStatus/MenuBarServiceStatusTabView.swift": {
+      "role": "index",
+      "sha256": "3fe62a32464e32ed713b9e4fbe9fd04e5615f4db5cea708b862d1220d70e3d8f",
+      "size": 14609,
+      "normalized_sha256": "3fe62a32464e32ed713b9e4fbe9fd04e5615f4db5cea708b862d1220d70e3d8f"
     },
     "Sources/ClashBar/Views/MenuBar/SystemTabView.swift": {
       "role": "index",
@@ -1057,9 +1063,9 @@
     },
     "Sources/ClashBar/Views/StatusBar/StatusItemController.swift": {
       "role": "index",
-      "sha256": "c8c5e7e0c528907a42721ac9b3eaf5282aacc9d14ba03350ea53a59aa580f928",
-      "size": 30185,
-      "normalized_sha256": "c8c5e7e0c528907a42721ac9b3eaf5282aacc9d14ba03350ea53a59aa580f928"
+      "sha256": "44b5a339f6f0e774b4be124e91500238a89b5dd5869a6664fb8c374d8c55dcb3",
+      "size": 30279,
+      "normalized_sha256": "44b5a339f6f0e774b4be124e91500238a89b5dd5869a6664fb8c374d8c55dcb3"
     },
     "Sources/ProxyHelper/Daemon/main.swift": {
       "role": "index",
@@ -1153,9 +1159,9 @@
     },
     "Tests/ClashBarTests/ProxyPortValuesTests.swift": {
       "role": "index",
-      "sha256": "d1c8ef872a20fe1a8628235cec977927971f830291317a65ad68c17098e630e5",
-      "size": 1715,
-      "normalized_sha256": "d1c8ef872a20fe1a8628235cec977927971f830291317a65ad68c17098e630e5"
+      "sha256": "62c9f0ad11050cd10c23c4dbc2f7e6babf74b3293d59408faa0486627a64a20f",
+      "size": 3167,
+      "normalized_sha256": "62c9f0ad11050cd10c23c4dbc2f7e6babf74b3293d59408faa0486627a64a20f"
     },
     "Tests/ClashBarTests/ServiceStatusIntegrationTests.swift": {
       "role": "index",
@@ -1165,9 +1171,9 @@
     },
     "Tests/ClashBarTests/ServiceStatusRenderingTests.swift": {
       "role": "index",
-      "sha256": "a586ade4bb09728671bea22ec7083c289bb3ea0a8737bdb0ddfb3f6665f76c63",
-      "size": 7614,
-      "normalized_sha256": "a586ade4bb09728671bea22ec7083c289bb3ea0a8737bdb0ddfb3f6665f76c63"
+      "sha256": "a760688901725caca384155c213d0d783883c6e9202d7c98467448b2f893e480",
+      "size": 9987,
+      "normalized_sha256": "a760688901725caca384155c213d0d783883c6e9202d7c98467448b2f893e480"
     },
     "Tests/ClashBarTests/ServiceStatusTests.swift": {
       "role": "index",
@@ -1189,9 +1195,9 @@
     },
     "Tests/ClashBarTests/SystemProxyStateTests.swift": {
       "role": "index",
-      "sha256": "72fb9b8cff39a015e8a9365f1072a9b73c4b34448ea3a9059c078e41e03bbae9",
-      "size": 24942,
-      "normalized_sha256": "72fb9b8cff39a015e8a9365f1072a9b73c4b34448ea3a9059c078e41e03bbae9"
+      "sha256": "358e40ddf8d215468bc8bb0f4f55cb9ecd313111721529fc758d9591ae93bd9e",
+      "size": 27313,
+      "normalized_sha256": "358e40ddf8d215468bc8bb0f4f55cb9ecd313111721529fc758d9591ae93bd9e"
     },
     "Tests/ClashBarTests/WebUIUpdateFeedbackTests.swift": {
       "role": "index",
@@ -1207,9 +1213,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "015adc96b051d2474185af778e40a40670e6be7f3e781bb9d7e5f859ba06816d",
-      "size": 65595,
-      "normalized_sha256": "015adc96b051d2474185af778e40a40670e6be7f3e781bb9d7e5f859ba06816d"
+      "sha256": "0e410bbcc8f890b23f498ac2c1370f745bfbf31f3ca2db7b5b547697a0cc1390",
+      "size": 69650,
+      "normalized_sha256": "0e410bbcc8f890b23f498ac2c1370f745bfbf31f3ca2db7b5b547697a0cc1390"
     },
     "aoci.meta.txt": {
       "role": "index",
@@ -2811,9 +2817,9 @@
     },
     "docs/src/data/changelog.generated.json": {
       "role": "index",
-      "sha256": "fe43cd12a92d0dabaa0bca7c2602301c906a3cc752d9a2548bda500f0a2f5544",
-      "size": 56108,
-      "normalized_sha256": "fe43cd12a92d0dabaa0bca7c2602301c906a3cc752d9a2548bda500f0a2f5544"
+      "sha256": "39bb1b9bba63fd828213cf9186f19e84893df3bd4e3ed4b6d0c6345263e82c50",
+      "size": 58692,
+      "normalized_sha256": "39bb1b9bba63fd828213cf9186f19e84893df3bd4e3ed4b6d0c6345263e82c50"
     },
     "docs/src/lib/changelog.ts": {
       "role": "index",

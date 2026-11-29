@@ -13,9 +13,11 @@ final class ServiceStatusViewModel: ObservableObject {
     @Published private(set) var lastRunCompleted = false
     @Published private(set) var routingVerificationFailed = false
     @Published var storageError: String?
+    private(set) var continuesAfterDashboardCloses = false
     private let storageURL: URL
     private var storageReadFailed = false
     private var task: Task<Void, Never>?
+    private var routingMonitorTask: Task<Void, Never>?
     private var subscriptions: Set<AnyCancellable> = []
     private var localRoutingInputs: RoutingInputs?
     private var routingFingerprint: ServiceRoutingFingerprint?
@@ -102,7 +104,11 @@ final class ServiceStatusViewModel: ObservableObject {
         storageError = nil
     }
 
-    func start(checker: any ServiceStatusChecking, routingClient: (any MihomoAPITransporting)? = nil) {
+    func start(
+        checker: any ServiceStatusChecking,
+        routingClient: (any MihomoAPITransporting)? = nil,
+        continuesAfterDashboardCloses: Bool = false)
+    {
         guard task == nil else { return }
         let snapshot = services
         results = Dictionary(uniqueKeysWithValues: snapshot.map { ($0.id, ServiceStatusRow()) })
@@ -110,6 +116,7 @@ final class ServiceStatusViewModel: ObservableObject {
         isCancelling = false
         lastRunCompleted = false
         routingVerificationFailed = false
+        self.continuesAfterDashboardCloses = continuesAfterDashboardCloses
         task = Task { [weak self] in
             guard let self else { await checker.close(); return }
             do {
@@ -127,6 +134,9 @@ final class ServiceStatusViewModel: ObservableObject {
                         self.routingVerificationFailed = true
                     }
                 } else { baseline = nil }
+                if let routingClient, continuesAfterDashboardCloses {
+                    self.routingMonitorTask = Task { await self.monitor(client: routingClient) }
+                }
                 try await checker.prepare()
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     var inFlight = 0
@@ -144,6 +154,7 @@ final class ServiceStatusViewModel: ObservableObject {
                     }
                     for try await _ in group {}
                 }
+                self.stopRoutingMonitor()
                 if let routingClient {
                     let final = try await ServiceRoutingFingerprint.load(client: routingClient)
                     if let baseline {
@@ -165,8 +176,10 @@ final class ServiceStatusViewModel: ObservableObject {
                 }
             }
             await checker.close()
+            self.stopRoutingMonitor()
             self.isRunning = false
             self.isCancelling = false
+            self.continuesAfterDashboardCloses = false
             self.task = nil
         }
     }
@@ -192,8 +205,14 @@ final class ServiceStatusViewModel: ObservableObject {
     func cancel() {
         guard task != nil else { return }
         isCancelling = true
+        self.stopRoutingMonitor()
         task?.cancel()
         markUnfinished(as: .cancelled)
+    }
+
+    private func stopRoutingMonitor() {
+        self.routingMonitorTask?.cancel()
+        self.routingMonitorTask = nil
     }
 
     func invalidate(cannotVerifyRouting: Bool = false) {

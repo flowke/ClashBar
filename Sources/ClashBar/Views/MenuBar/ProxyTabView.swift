@@ -78,8 +78,6 @@ struct ProxyTabView: TranslatingView {
 
     @EnvironmentObject var appViewModel: AppViewModel
     @EnvironmentObject var proxyStore: ProxyStore
-    @EnvironmentObject var trafficStore: TrafficStore
-    @EnvironmentObject var connectionsStore: ConnectionsStore
     @ObservedObject var rootViewModel: ProxyGroupsViewModel
 
     @AppStorage("clashbar.proxy.group.sort_nodes_by_latency") var sortGroupNodesByLatency: Bool = false
@@ -388,7 +386,7 @@ struct ProxyTabView: TranslatingView {
 
     var proxyTabBody: some View {
         VStack(alignment: .leading, spacing: T.proxySectionSpacing) {
-            self.trafficOverview
+            ProxyTrafficOverview()
             self.proxyQuickRows
             if !self.proxyStore.sortedProxyProviderNames.isEmpty {
                 proxyProvidersSection
@@ -398,7 +396,13 @@ struct ProxyTabView: TranslatingView {
         .fixedSize(horizontal: false, vertical: true)
     }
 
-    var trafficOverview: some View {
+}
+
+private struct ProxyTrafficOverview: View {
+    @EnvironmentObject private var trafficStore: TrafficStore
+    @EnvironmentObject private var connectionsStore: ConnectionsStore
+
+    var body: some View {
         let sparklineHeight: CGFloat = 64
         let sparklineHorizontalInset = T.space4
 
@@ -453,7 +457,7 @@ struct ProxyTabView: TranslatingView {
         .padding(.top, T.space2)
     }
 
-    func cornerMetric(
+    private func cornerMetric(
         symbol: String,
         value: String,
         color: Color,
@@ -476,7 +480,9 @@ struct ProxyTabView: TranslatingView {
             }
         }
     }
+}
 
+extension ProxyTabView {
     var proxyQuickRows: some View {
         let localTargetDisplay = self.appViewModel.localProxyCommandTargetDisplay()
         let managedTargetDisplay = self.appViewModel.managedEndpointProxyCommandTargetDisplay()

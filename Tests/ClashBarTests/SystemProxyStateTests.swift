@@ -146,6 +146,56 @@ private final class ProxyStateFixture {
 
 @MainActor
 final class SystemProxyStateTests: XCTestCase {
+    func testMenuTabsReportContentHeightWithoutResizingTheHostWindow() async throws {
+        _ = NSApplication.shared
+        let fixture = try ProxyStateFixture()
+        defer { fixture.cleanup() }
+        fixture.core.isRunning = false
+        let app = fixture.model
+        let layout = PopoverLayoutModel(maxPanelHeight: 900, preferredPanelHeight: 320)
+        let content = MenuBarRootView(openDashboard: {})
+            .environmentObject(app)
+            .environmentObject(app.proxyStore)
+            .environmentObject(app.trafficStore)
+            .environmentObject(app.connectionsStore)
+            .environmentObject(app.logsStore)
+            .environmentObject(app.remoteMachineStore)
+            .environmentObject(layout)
+        let controller = NSHostingController(rootView: content)
+        controller.sizingOptions = []
+        let frame = NSRect(x: -10000, y: -10000, width: MenuBarLayoutTokens.panelWidth, height: 320)
+        let window = NSPanel(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        window.contentViewController = controller
+        window.setFrame(frame, display: false)
+        window.orderFrontRegardless()
+        defer { window.orderOut(nil); window.contentViewController = nil }
+
+        func awaitHeightChange(from previous: CGFloat) async throws {
+            for _ in 0..<100 {
+                controller.view.layoutSubtreeIfNeeded()
+                if layout.resolvedPanelHeight != previous { return }
+                try await Task.sleep(for: .milliseconds(10))
+            }
+            XCTFail("The selected tab did not report a new height")
+        }
+
+        try await awaitHeightChange(from: 320)
+        let nodesHeight = layout.resolvedPanelHeight
+        app.setActiveMenuTab(.system)
+        try await awaitHeightChange(from: nodesHeight)
+        let settingsHeight = layout.resolvedPanelHeight
+        XCTAssertGreaterThan(settingsHeight, nodesHeight)
+        XCTAssertEqual(window.frame, frame)
+
+        app.setActiveMenuTab(.serviceCheck)
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(layout.resolvedPanelHeight, settingsHeight)
+        app.setActiveMenuTab(.proxy)
+        try await awaitHeightChange(from: settingsHeight)
+        XCTAssertEqual(layout.resolvedPanelHeight, nodesHeight)
+        XCTAssertEqual(window.frame, frame)
+    }
+
     func testSnapshotComparesEveryProtocolAndServiceIncludingPAC() {
         XCTAssertTrue(SystemProxySnapshot(configurations: [proxyConfiguration(host: "localhost")]).matches(expectedProxy))
         XCTAssertFalse(SystemProxySnapshot(configurations: [proxyConfiguration(host: "::1")]).matches(expectedProxy))

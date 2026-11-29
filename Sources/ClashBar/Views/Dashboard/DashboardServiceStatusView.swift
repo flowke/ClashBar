@@ -63,9 +63,16 @@ struct DashboardServiceStatusView: View {
             await model.monitor(client: client)
         }
         .onReceive(appViewModel.$isDashboardPresented.removeDuplicates()) { presented in
-            if !presented { model.cancel(); closeEditor(); presentedDetailsID = nil }
+            if !presented {
+                if !model.continuesAfterDashboardCloses { model.cancel() }
+                closeEditor()
+                presentedDetailsID = nil
+            }
         }
-        .onDisappear { model.cancel(); closeEditor() }
+        .onDisappear {
+            if !model.continuesAfterDashboardCloses { model.cancel() }
+            closeEditor()
+        }
         .onExitCommand { if isAdding { closeEditor() } }
     }
 

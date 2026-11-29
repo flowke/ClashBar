@@ -505,7 +505,9 @@ final class AppViewModel: ObservableObject {
     let remoteMachineStore: RemoteMachineStore
     let proxyGroupIconCache: ProxyGroupIconCache
     let webUIAssetService: WebUIAssetService
+    let configProxyPortCache = ConfigProxyPortCache()
     var apiClient: MihomoAPIService?
+    var runtimeRefreshGeneration = 0
 
     var mediumFrequencyTask: Task<Void, Never>?
     var lowFrequencyTask: Task<Void, Never>?

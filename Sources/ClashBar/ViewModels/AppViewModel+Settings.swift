@@ -136,9 +136,7 @@ extension AppViewModel {
         proxyPortsAutoSaveTask = nil
     }
 
-    func syncEditableSettings(from config: ConfigSnapshot) {
-        let incoming = editableSettingsSnapshotForPresentation(config)
-
+    func syncEditableSettings(_ incoming: EditableSettingsSnapshot) {
         if preserveLocalSettingsOnNextSync {
             preserveLocalSettingsOnNextSync = false
             lastSyncedEditableSettings = incoming
@@ -152,6 +150,8 @@ extension AppViewModel {
             persistEditableSettingsSnapshot()
             return
         }
+
+        guard incoming != previous else { return }
 
         suppressSettingsPersistence = true
         self.syncEditableFields(

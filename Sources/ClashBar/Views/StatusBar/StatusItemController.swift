@@ -26,8 +26,8 @@ private final class PassiveFloatingPanel: NSPanel {
 }
 
 private struct StatusItemPopoverRootView: View {
-    @ObservedObject var appViewModel: AppViewModel
-    @ObservedObject var popoverLayoutModel: PopoverLayoutModel
+    let appViewModel: AppViewModel
+    let popoverLayoutModel: PopoverLayoutModel
     let openDashboard: () -> Void
 
     var body: some View {
@@ -398,7 +398,8 @@ final class StatusItemController: NSObject {
     private func ensurePopoverContent() {
         if self.popoverHostingController == nil {
             let hc = NSHostingController(rootView: self.popoverRootView)
-            hc.sizingOptions = [.standardBounds]
+            // The controller owns the window frame; SwiftUI lays out within it.
+            hc.sizingOptions = []
             self.popoverHostingController = hc
         } else {
             self.popoverHostingController?.rootView = self.popoverRootView
@@ -468,8 +469,9 @@ final class StatusItemController: NSObject {
     private func bindPopoverLayout() {
         self.layoutCancellable = self.popoverLayoutModel.$resolvedPanelHeight
             .receive(on: RunLoop.main)
-            .sink { [weak self] preferredHeight in
-                self?.applyPopoverSize(preferredHeight: preferredHeight)
+            .sink { [weak self] _ in
+                guard let self else { return }
+                self.applyPopoverSize(preferredHeight: self.popoverLayoutModel.resolvedPanelHeight)
             }
     }
 
