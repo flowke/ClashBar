@@ -106,6 +106,27 @@ final class ServiceStatusViewModelTests: XCTestCase {
         XCTAssertEqual(ServiceStatusViewModel(storageURL: path).services, ServiceEndpoint.builtIns)
     }
 
+    func testAddingAnAddressInfersTheHostAndPersistsTheFullURL() throws {
+        let path = storage()
+        defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }
+        let model = ServiceStatusViewModel(storageURL: path)
+        try model.add(url: "  api.example.com:8443/health?q=1  ")
+        try model.add(url: "http://localhost:8080/status")
+        try model.add(url: "HTTPS://status.example.com/ready?q=1")
+        XCTAssertThrowsError(try model.add(url: "ftp://example.com"))
+        XCTAssertThrowsError(try model.add(url: "https://"))
+        XCTAssertThrowsError(try model.add(url: "https:/example.com"))
+
+        let added = model.services.filter(\.canDelete)
+        XCTAssertEqual(added.map(\.name), ["api.example.com", "localhost", "status.example.com"])
+        XCTAssertEqual(added.map(\.url), [
+            "https://api.example.com:8443/health?q=1",
+            "http://localhost:8080/status",
+            "HTTPS://status.example.com/ready?q=1",
+        ])
+        XCTAssertEqual(ServiceStatusViewModel(storageURL: path).services, model.services)
+    }
+
     func testRuleServicesRetainIdentityAndStayOutOfManualStorage() async throws {
         let path = storage()
         defer { try? FileManager.default.removeItem(at: path.deletingLastPathComponent()) }

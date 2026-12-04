@@ -32,7 +32,8 @@ final class ServiceStatusViewModel: ObservableObject {
                 guard !service.id.hasPrefix("builtin."), !service.isRuleOwned, !service.id.isEmpty,
                       identifiers.insert(service.id).inserted,
                       !service.name.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty,
-                      service.name.count <= 80, ServiceEndpoint.validatedURL(service.url) != nil else {
+                      service.name.count <= ServiceEndpoint.maxManualNameLength,
+                      ServiceEndpoint.validatedURL(service.url) != nil else {
                     throw CocoaError(.fileReadCorruptFile)
                 }
             }
@@ -72,13 +73,16 @@ final class ServiceStatusViewModel: ObservableObject {
         lastRunCompleted = false
     }
 
-    func add(name: String, url: String) throws {
+    func add(name: String? = nil, url: String) throws {
         guard !isRunning else { return }
-        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !name.isEmpty, name.count <= 80,
-              !name.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains),
-              let validated = ServiceEndpoint.validatedURL(url) else { throw CocoaError(.validationMissingMandatoryProperty) }
-        let service = ServiceEndpoint(id: UUID().uuidString, name: name, url: validated.absoluteString)
+        let address = name == nil ? ServiceEndpoint.manualURL(url) : ServiceEndpoint.validatedURL(url)
+        guard let address, let host = address.host else { throw CocoaError(.validationMissingMandatoryProperty) }
+        let serviceName = name?.trimmed ?? String(host.lowercased().prefix(ServiceEndpoint.maxManualNameLength))
+        guard !serviceName.isEmpty, serviceName.count <= ServiceEndpoint.maxManualNameLength,
+              !serviceName.unicodeScalars.contains(where: CharacterSet.controlCharacters.contains) else {
+            throw CocoaError(.validationMissingMandatoryProperty)
+        }
+        let service = ServiceEndpoint(id: UUID().uuidString, name: serviceName, url: address.absoluteString)
         let updated = services.filter { !$0.isRuleOwned } + [service] + services.filter(\.isRuleOwned)
         try persist(updated)
         services = updated

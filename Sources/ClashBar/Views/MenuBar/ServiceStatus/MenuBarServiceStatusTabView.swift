@@ -3,6 +3,7 @@ import SwiftUI
 struct MenuBarServiceStatusTabView: TranslatingView {
     @ObservedObject var appViewModel: AppViewModel
     @ObservedObject var model: ServiceStatusViewModel
+    @State private var isAddingService = false
 
     private var chinese: Bool { self.appViewModel.uiLanguage == .zhHans }
     private var isRemote: Bool { self.appViewModel.isRemoteTarget }
@@ -24,6 +25,14 @@ struct MenuBarServiceStatusTabView: TranslatingView {
     var body: some View {
         VStack(alignment: .leading, spacing: T.space4) {
             self.header
+
+            if self.isAddingService {
+                MenuBarServiceAddressEditor(
+                    chinese: self.chinese,
+                    isChecking: self.model.isRunning,
+                    save: { try self.model.add(url: $0) },
+                    dismiss: { self.isAddingService = false })
+            }
 
             if self.model.hasStaleResults {
                 Label(
@@ -102,6 +111,19 @@ struct MenuBarServiceStatusTabView: TranslatingView {
                     .minimumScaleFactor(0.8)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
+
+            Button {
+                self.isAddingService = true
+            } label: {
+                Label(self.text("新增", "Add"), systemImage: "plus")
+                    .font(.app(size: T.FontSize.caption, weight: .semibold))
+                    .lineLimit(1)
+            }
+            .buttonStyle(.bordered)
+            .controlSize(.small)
+            .disabled(self.isAddingService || self.model.isRunning)
+            .help(self.text("新增检测服务", "Add a service to check"))
+            .accessibilityLabel(self.text("新增检测服务", "Add a service to check"))
 
             Button {
                 if self.model.isRunning {
@@ -322,6 +344,62 @@ struct MenuBarServiceStatusTabView: TranslatingView {
             checker: checker,
             routingClient: !self.appViewModel.isRemoteTarget && self.appViewModel.isRuntimeRunning ? client : nil,
             continuesAfterDashboardCloses: true)
+    }
+}
+
+private struct MenuBarServiceAddressEditor: View {
+    let chinese: Bool
+    let isChecking: Bool
+    let save: (String) throws -> Void
+    let dismiss: () -> Void
+
+    @State private var address = ""
+    @State private var errorMessage: String?
+    @FocusState private var addressFocused: Bool
+
+    private func text(_ zh: String, _ en: String) -> String { self.chinese ? zh : en }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: T.space4) {
+            HStack(spacing: T.space4) {
+                TextField(self.text("检测地址", "Service address"), text: self.$address,
+                          prompt: Text(verbatim: "example.com"))
+                    .textFieldStyle(.roundedBorder)
+                    .focused(self.$addressFocused)
+                    .onSubmit(self.submit)
+                    .onChange(of: self.address) { _ in self.errorMessage = nil }
+
+                Button(self.text("取消", "Cancel"), action: self.dismiss)
+
+                Button(self.text("添加", "Add"), action: self.submit)
+                    .buttonStyle(.borderedProminent)
+                    .disabled(self.address.trimmed.isEmpty || self.isChecking)
+            }
+            .controlSize(.small)
+
+            if let errorMessage = self.errorMessage {
+                Text(errorMessage)
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .font(.app(size: T.FontSize.caption))
+        .onAppear { self.addressFocused = true }
+        .onExitCommand(perform: self.dismiss)
+    }
+
+    private func submit() {
+        guard !self.isChecking, !self.address.trimmed.isEmpty else { return }
+        guard ServiceEndpoint.manualURL(self.address) != nil else {
+            self.errorMessage = self.text("请输入有效的域名或 HTTP / HTTPS 网址。", "Enter a valid domain or HTTP/HTTPS URL.")
+            return
+        }
+        do {
+            try self.save(self.address)
+            self.dismiss()
+        } catch {
+            self.errorMessage = self.text("无法保存检测服务，请检查本地文件。", "Could not save the service. Check your local files.")
+        }
     }
 }
 

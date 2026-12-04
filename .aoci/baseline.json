@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T16:38:21Z",
-  "updated_at": "2026-12-04T05:49:27Z",
+  "updated_at": "2026-12-04T06:13:35Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -370,9 +370,9 @@
     },
     "Sources/ClashBar/Models/ServiceStatus.swift": {
       "role": "index",
-      "sha256": "7c9ef617a5ff0e35b40a7fdb5febecf992aa18803e99927653c3abf08bd52d22",
-      "size": 3402,
-      "normalized_sha256": "7c9ef617a5ff0e35b40a7fdb5febecf992aa18803e99927653c3abf08bd52d22"
+      "sha256": "bddb3ace06ea468b075dab311d39ea828a16bf6b03a7400cb31636d5645b6e1d",
+      "size": 3800,
+      "normalized_sha256": "bddb3ace06ea468b075dab311d39ea828a16bf6b03a7400cb31636d5645b6e1d"
     },
     "Sources/ClashBar/Resources/Assets.xcassets/AppIcon.appiconset/Contents.json": {
       "role": "index",
@@ -883,9 +883,9 @@
     },
     "Sources/ClashBar/ViewModels/ServiceStatusViewModel.swift": {
       "role": "index",
-      "sha256": "ec9df201bf2f65224c6bf7c315a9849ce9bda91544725b425cc845a1de614fc8",
-      "size": 13602,
-      "normalized_sha256": "ec9df201bf2f65224c6bf7c315a9849ce9bda91544725b425cc845a1de614fc8"
+      "sha256": "5ec09eb2c0731569179d61e856faa97b59230cff8de56641766951af016519b3",
+      "size": 13936,
+      "normalized_sha256": "5ec09eb2c0731569179d61e856faa97b59230cff8de56641766951af016519b3"
     },
     "Sources/ClashBar/ViewModels/StatusBarViewModel.swift": {
       "role": "index",
@@ -1033,9 +1033,9 @@
     },
     "Sources/ClashBar/Views/MenuBar/ServiceStatus/MenuBarServiceStatusTabView.swift": {
       "role": "index",
-      "sha256": "3fe62a32464e32ed713b9e4fbe9fd04e5615f4db5cea708b862d1220d70e3d8f",
-      "size": 14609,
-      "normalized_sha256": "3fe62a32464e32ed713b9e4fbe9fd04e5615f4db5cea708b862d1220d70e3d8f"
+      "sha256": "4fb06f005b4087ac75664573b87638086e451c29326362722e19f9a15510cbb8",
+      "size": 17766,
+      "normalized_sha256": "4fb06f005b4087ac75664573b87638086e451c29326362722e19f9a15510cbb8"
     },
     "Sources/ClashBar/Views/MenuBar/SystemTabView.swift": {
       "role": "index",
@@ -1177,9 +1177,9 @@
     },
     "Tests/ClashBarTests/ServiceStatusTests.swift": {
       "role": "index",
-      "sha256": "4b3352fdf09c41d7cbcc7e6b3114d32bbc731313cb0dd50cd20305b44cf493db",
-      "size": 16251,
-      "normalized_sha256": "4b3352fdf09c41d7cbcc7e6b3114d32bbc731313cb0dd50cd20305b44cf493db"
+      "sha256": "f392ae7143ef013f5ed2cc7c4c884f3e2de9ba8578554ad7b2b1070ff210c259",
+      "size": 17357,
+      "normalized_sha256": "f392ae7143ef013f5ed2cc7c4c884f3e2de9ba8578554ad7b2b1070ff210c259"
     },
     "Tests/ClashBarTests/SubscriptionUsageTests.swift": {
       "role": "index",
@@ -1213,9 +1213,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "7bcf99c6112a003d1aadc0eb3df9750d73807555c207206694b3a7b599d619f8",
-      "size": 70238,
-      "normalized_sha256": "7bcf99c6112a003d1aadc0eb3df9750d73807555c207206694b3a7b599d619f8"
+      "sha256": "39d21c8f5326c7267a3e8f8d7d08b4cf9e098c01bf1a249d8534c29d1b499243",
+      "size": 70375,
+      "normalized_sha256": "39d21c8f5326c7267a3e8f8d7d08b4cf9e098c01bf1a249d8534c29d1b499243"
     },
     "aoci.meta.txt": {
       "role": "index",

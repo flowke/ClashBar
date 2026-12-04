@@ -10,6 +10,7 @@ struct ServiceEndpoint: Codable, Equatable, Identifiable, Sendable {
     var canDelete: Bool { !isBuiltIn && !isRuleOwned }
 
     private static let ruleIDPrefix = "rule."
+    static let maxManualNameLength = 80
 
     static func fromRule(_ rule: CustomRuleChange) -> Self? {
         guard rule.operation != .delete, let address = rule.testURL, let url = validatedURL(address) else { return nil }
@@ -31,6 +32,15 @@ struct ServiceEndpoint: Codable, Equatable, Identifiable, Sendable {
               let url = RuleTester.validURL(value), let host = url.host, !host.contains(where: \.isWhitespace),
               url.port.map({ (1...65535).contains($0) }) ?? true else { return nil }
         return url
+    }
+
+    static func manualURL(_ input: String) -> URL? {
+        let value = input.trimmed
+        if let url = validatedURL(value) { return url }
+        guard value.range(of: #"^[a-z][a-z0-9+.-]*:(?![0-9])"#, options: [.regularExpression, .caseInsensitive]) == nil else {
+            return nil
+        }
+        return validatedURL("https://" + value)
     }
 }
 
