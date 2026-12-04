@@ -197,6 +197,11 @@ private struct StatusItemBannerRootView: View {
 
 @MainActor
 final class StatusItemController: NSObject {
+    private struct RenderKey: Equatable {
+        let display: MenuBarDisplay
+        let appearance: NSAppearance.Name
+    }
+
     private let appViewModel: AppViewModel
     private let openDashboard: () -> Void
     private let viewModel: StatusBarViewModel
@@ -217,14 +222,12 @@ final class StatusItemController: NSObject {
     private var layoutCancellable: AnyCancellable?
     private var pinStateCancellable: AnyCancellable?
     private var bannerCancellable: AnyCancellable?
+    private var appearanceCancellable: AnyCancellable?
     private var refreshWorkItem: DispatchWorkItem?
-    private var pendingDisplay: MenuBarDisplay?
-    private var pendingRenderKey: MenuBarDisplay?
     private var lastDisplayRefreshAt: Date = .distantPast
-    private var lastRenderedKey: MenuBarDisplay?
+    private var lastRenderedKey: RenderKey?
     private var globalEventMonitor: Any?
     private var screenParametersObserver: Any?
-    private var statusItemAppearanceObservation: NSKeyValueObservation?
     private var popoverAnchorContext: PanelAnchorContext?
     private var popoverHostingController: NSHostingController<StatusItemPopoverRootView>?
     private var bannerHostingController: NSHostingController<StatusItemBannerRootView>?
@@ -241,11 +244,15 @@ final class StatusItemController: NSObject {
         height: bannerContentSize.height + bannerShadowBleed * 2)
     private let bannerDisplayDurationNanoseconds: UInt64 = 2_600_000_000
 
-    init(appViewModel: AppViewModel, openDashboard: @escaping () -> Void) {
+    init(
+        appViewModel: AppViewModel,
+        statusItem: NSStatusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength),
+        openDashboard: @escaping () -> Void)
+    {
         self.appViewModel = appViewModel
         self.openDashboard = openDashboard
         self.viewModel = StatusBarViewModel(session: appViewModel)
-        self.statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        self.statusItem = statusItem
         self.panel = FloatingPanel(
             contentRect: NSRect(
                 x: 0,
@@ -275,15 +282,13 @@ final class StatusItemController: NSObject {
         self.bindPopoverLayout()
         self.bindBanner()
         self.observeScreenParameterChanges()
-        self.refreshDisplayNow()
+        self.refreshDisplayIfNeeded()
     }
 
     func shutdown() {
-        self.statusItemAppearanceObservation?.invalidate()
-        self.statusItemAppearanceObservation = nil
+        self.appearanceCancellable?.cancel()
         self.refreshWorkItem?.cancel()
-        self.pendingDisplay = nil
-        self.pendingRenderKey = nil
+        self.refreshWorkItem = nil
         self.panelStabilizationTask?.cancel()
         self.panelStabilizationTask = nil
         self.bannerDismissTask?.cancel()
@@ -431,21 +436,21 @@ final class StatusItemController: NSObject {
         button.target = self
         button.action = #selector(self.togglePopover(_:))
         button.sendAction(on: [.leftMouseUp])
-        self.statusItemAppearanceObservation = button.observe(\.effectiveAppearance) { [weak self] _, _ in
-            Task { @MainActor [weak self] in
-                guard let self else { return }
-                self.lastRenderedKey = nil
-                self.refreshDisplayNow()
+        // AppKit temporarily changes the button's appearance while taking a snapshot.
+        // Read its current appearance after AppKit restores it, then deduplicate with display updates.
+        self.appearanceCancellable = button.publisher(for: \.effectiveAppearance, options: [.new])
+            .receive(on: RunLoop.main)
+            .sink { [weak self] _ in
+                self?.refreshDisplayIfNeeded()
             }
-        }
     }
 
     private func bindSession() {
         self.changeCancellable = self.viewModel.$display
             .removeDuplicates()
             .receive(on: RunLoop.main)
-            .sink { [weak self] display in
-                self?.scheduleRefresh(display: display)
+            .sink { [weak self] _ in
+                self?.refreshDisplayIfNeeded()
             }
 
         self.pinStateCancellable = self.appViewModel.$isPinned
@@ -488,66 +493,40 @@ final class StatusItemController: NSObject {
             }
     }
 
-    private func scheduleRefresh(display: MenuBarDisplay) {
-        let renderKey = self.renderKey(for: display)
-        guard renderKey != self.lastRenderedKey else { return }
-        self.pendingDisplay = display
-        self.pendingRenderKey = renderKey
-        self.flushScheduledRefreshIfNeeded()
-    }
+    private func refreshDisplayIfNeeded() {
+        guard let button = self.statusItem.button else { return }
+        let display = self.viewModel.display
+        let appearance = button.effectiveAppearance
+        let renderKey = RenderKey(display: self.normalizedDisplay(display), appearance: appearance.name)
+        guard renderKey != self.lastRenderedKey else {
+            self.refreshWorkItem?.cancel()
+            self.refreshWorkItem = nil
+            return
+        }
 
-    private func refreshDisplayNow() {
+        let refreshInterval = self.refreshInterval(for: display)
+        let elapsed = Date().timeIntervalSince(self.lastDisplayRefreshAt)
+        if elapsed < refreshInterval {
+            guard self.refreshWorkItem == nil else { return }
+            let work = DispatchWorkItem { [weak self] in
+                self?.refreshWorkItem = nil
+                self?.refreshDisplayIfNeeded()
+            }
+            self.refreshWorkItem = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(0.01, refreshInterval - elapsed), execute: work)
+            return
+        }
+
         self.refreshWorkItem?.cancel()
         self.refreshWorkItem = nil
-        self.pendingDisplay = nil
-        self.pendingRenderKey = nil
-        let display = self.viewModel.display
-        self.refreshDisplay(display, renderKey: self.renderKey(for: display))
-        self.lastDisplayRefreshAt = Date()
-    }
-
-    private func refreshDisplay(_ display: MenuBarDisplay, renderKey: MenuBarDisplay) {
-        guard renderKey != self.lastRenderedKey else { return }
-
-        self.statusContentView.apply(display: display, appearance: self.statusItem.button?.effectiveAppearance)
-        self.statusItem.button?.image = self.statusContentView.image
+        self.statusContentView.apply(display: display, appearance: appearance)
+        button.image = self.statusContentView.image
         let requiredWidth = self.statusContentView.requiredWidth
         if abs(self.statusItem.length - requiredWidth) > 0.5 {
             self.statusItem.length = requiredWidth
         }
         self.lastRenderedKey = renderKey
-    }
-
-    private func flushScheduledRefreshIfNeeded() {
-        guard let pendingDisplay, let pendingRenderKey else { return }
-
-        let refreshInterval = self.refreshInterval(for: pendingDisplay)
-        let elapsed = Date().timeIntervalSince(self.lastDisplayRefreshAt)
-
-        if elapsed >= refreshInterval {
-            self.refreshWorkItem?.cancel()
-            self.refreshWorkItem = nil
-            self.pendingDisplay = nil
-            self.pendingRenderKey = nil
-            self.refreshDisplay(pendingDisplay, renderKey: pendingRenderKey)
-            self.lastDisplayRefreshAt = Date()
-            return
-        }
-
-        guard self.refreshWorkItem == nil else { return }
-        let remainingDelay = max(0.01, refreshInterval - elapsed)
-        let work = DispatchWorkItem { [weak self] in
-            guard let self else { return }
-            self.refreshWorkItem = nil
-            guard let nextDisplay = self.pendingDisplay, let nextRenderKey = self.pendingRenderKey else { return }
-            self.pendingDisplay = nil
-            self.pendingRenderKey = nil
-            self.refreshDisplay(nextDisplay, renderKey: nextRenderKey)
-            self.lastDisplayRefreshAt = Date()
-            self.flushScheduledRefreshIfNeeded()
-        }
-        self.refreshWorkItem = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + remainingDelay, execute: work)
+        self.lastDisplayRefreshAt = Date()
     }
 
     private func refreshInterval(for display: MenuBarDisplay) -> TimeInterval {
@@ -559,7 +538,7 @@ final class StatusItemController: NSObject {
         }
     }
 
-    private func renderKey(for display: MenuBarDisplay) -> MenuBarDisplay {
+    private func normalizedDisplay(_ display: MenuBarDisplay) -> MenuBarDisplay {
         guard self.statusContentView.usesBrandIcon else { return display }
         return MenuBarDisplay(
             mode: display.mode,

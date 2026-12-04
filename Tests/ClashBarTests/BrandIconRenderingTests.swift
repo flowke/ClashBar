@@ -186,6 +186,75 @@ final class BrandIconRenderingTests: XCTestCase {
         XCTAssertGreaterThan(brightness[1] - brightness[0], 0.5)
     }
 
+    func testStatusItemIgnoresSnapshotAppearanceAndRendersLatestTraffic() async throws {
+        let application = NSApplication.shared
+        let originalAppearance = application.appearance
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let defaults = try XCTUnwrap(UserDefaults(suiteName: UUID().uuidString))
+        let session = URLSession(configuration: .ephemeral)
+        let displayModeKey = "clashbar.statusbar.display.mode"
+        let originalMode = UserDefaults.standard.object(forKey: displayModeKey)
+        defer {
+            application.appearance = originalAppearance
+            UserDefaults.standard.set(originalMode, forKey: displayModeKey)
+            session.invalidateAndCancel()
+            try? FileManager.default.removeItem(at: root)
+        }
+
+        let directory = WorkingDirectoryManager(homeDirectory: root)
+        let model = AppViewModel(dependencies: AppDependencies(
+            processManager: MihomoProcessManager(workingDirectoryManager: directory),
+            configService: ConfigService(
+                configManager: ConfigDirectoryManager(workingDirectoryManager: directory),
+                configImportService: ConfigImportService()),
+            systemProxyService: SystemProxyService(),
+            tunPermissionService: TunPermissionService(),
+            launchAtLoginService: AppLaunchService(),
+            workingDirectoryManager: directory,
+            networkReachabilityMonitor: NetworkReachabilityMonitor(),
+            ssidMonitorService: SSIDMonitorService(),
+            remoteMachineStore: RemoteMachineStore(session: session, defaults: defaults),
+            proxyGroupIconCache: ProxyGroupIconCache(iconDirectory: directory.iconDirectoryURL, session: session),
+            webUIAssetService: WebUIAssetService(workingDirectoryManager: directory, session: session),
+            clashbarLogStore: AppLogStore(logFileURL: directory.logsDirectoryURL.appendingPathComponent("clashbar.log")),
+            mihomoLogStore: AppLogStore(logFileURL: directory.logsDirectoryURL.appendingPathComponent("mihomo.log"))))
+        model.statusText = "Running"
+        model.statusBarDisplayMode = .speedOnly
+
+        let statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        let button = try XCTUnwrap(statusItem.button)
+        let light = try XCTUnwrap(NSAppearance(named: .aqua))
+        let dark = try XCTUnwrap(NSAppearance(named: .darkAqua))
+        button.appearance = light
+
+        let controller = StatusItemController(appViewModel: model, statusItem: statusItem, openDashboard: {})
+        defer { controller.shutdown() }
+        let lightImage = try XCTUnwrap(button.image)
+        for _ in 0..<10 {
+            button.appearance = dark
+            button.appearance = light
+        }
+        try await Task.sleep(for: .milliseconds(1100))
+        XCTAssertTrue(button.image === lightImage)
+
+        button.appearance = dark
+        try await Task.sleep(for: .milliseconds(1100))
+        let darkImage = try XCTUnwrap(button.image)
+        XCTAssertFalse(darkImage === lightImage)
+        XCTAssertNotEqual(darkImage.tiffRepresentation, lightImage.tiffRepresentation)
+
+        model.trafficStore.traffic = .init(up: 12 * 1024, down: 34 * 1024)
+        try await Task.sleep(for: .milliseconds(1100))
+        let trafficImage = try XCTUnwrap(button.image)
+        XCTAssertFalse(trafficImage === darkImage)
+        XCTAssertNotEqual(trafficImage.tiffRepresentation, darkImage.tiffRepresentation)
+
+        model.trafficStore.traffic = .init(up: 0, down: 0)
+        model.trafficStore.traffic = .init(up: 12 * 1024, down: 34 * 1024)
+        try await Task.sleep(for: .milliseconds(1100))
+        XCTAssertTrue(button.image === trafficImage)
+    }
+
     private func display(
         mode: StatusBarDisplayMode = .iconOnly,
         running: Bool = true,
