@@ -1,7 +1,7 @@
 {
   "version": 1,
   "created_at": "2026-11-19T16:38:21Z",
-  "updated_at": "2026-12-04T06:13:35Z",
+  "updated_at": "2026-12-27T08:13:16Z",
   "files": {
     ".gitattributes": {
       "role": "index",
@@ -202,9 +202,9 @@
     },
     "Sources/ClashBar/Core/Extensions/KeyedDecodingContainer+FlexibleValues.swift": {
       "role": "index",
-      "sha256": "6c402e72daddfded0fc14f2559b168cea52875cc6331b47f157c3d6b0fd969cf",
-      "size": 2959,
-      "normalized_sha256": "6c402e72daddfded0fc14f2559b168cea52875cc6331b47f157c3d6b0fd969cf"
+      "sha256": "40b95b8cbba370b5f7df4b8cc477cc3cd7ce31a7636f033db696adc7bc37e4bf",
+      "size": 2940,
+      "normalized_sha256": "40b95b8cbba370b5f7df4b8cc477cc3cd7ce31a7636f033db696adc7bc37e4bf"
     },
     "Sources/ClashBar/Core/Extensions/String+Whitespace.swift": {
       "role": "index",
@@ -328,15 +328,15 @@
     },
     "Sources/ClashBar/Models/Provider.swift": {
       "role": "index",
-      "sha256": "abbae88dbd1b48c5a8b47ad177ef70623f0548a3be0cd502858301ee457cc5c2",
-      "size": 4672,
-      "normalized_sha256": "abbae88dbd1b48c5a8b47ad177ef70623f0548a3be0cd502858301ee457cc5c2"
+      "sha256": "ff90572411a5324838e1c5b763ecd0bacf70f6486381cdf1a708cfc21b9872b1",
+      "size": 4358,
+      "normalized_sha256": "ff90572411a5324838e1c5b763ecd0bacf70f6486381cdf1a708cfc21b9872b1"
     },
     "Sources/ClashBar/Models/Proxy.swift": {
       "role": "index",
-      "sha256": "dab478e9efab31decd79ee9c0ccd3435c9e5f93a57911c6a410a443d851f6465",
-      "size": 3727,
-      "normalized_sha256": "dab478e9efab31decd79ee9c0ccd3435c9e5f93a57911c6a410a443d851f6465"
+      "sha256": "eeb90ca96f9ab9bb216d0b9361cc96d492584c429630bcc80a78cbe8e1925123",
+      "size": 6552,
+      "normalized_sha256": "eeb90ca96f9ab9bb216d0b9361cc96d492584c429630bcc80a78cbe8e1925123"
     },
     "Sources/ClashBar/Models/RemoteConfigSubscription.swift": {
       "role": "index",
@@ -554,15 +554,15 @@
     },
     "Sources/ClashBar/Resources/Localization/en.lproj/Localizable.strings": {
       "role": "index",
-      "sha256": "7a03902c1e5c24acf2dd3df445d8005b7c94333087fd9eb7786a93422b27b7b1",
-      "size": 29065,
-      "normalized_sha256": "7a03902c1e5c24acf2dd3df445d8005b7c94333087fd9eb7786a93422b27b7b1"
+      "sha256": "80f41d082c3f37a122a5f5415190e639676f273a0f6da22a6a860a25f124b1f0",
+      "size": 29179,
+      "normalized_sha256": "80f41d082c3f37a122a5f5415190e639676f273a0f6da22a6a860a25f124b1f0"
     },
     "Sources/ClashBar/Resources/Localization/zh-Hans.lproj/Localizable.strings": {
       "role": "index",
-      "sha256": "90a1b1456eb15f45b7db22a2d1fb524f5367e47216a4eae7b3e890c604bb07aa",
-      "size": 28687,
-      "normalized_sha256": "90a1b1456eb15f45b7db22a2d1fb524f5367e47216a4eae7b3e890c604bb07aa"
+      "sha256": "b5ba4e10470d4da11e461ff674ca200afae86212b28184d65e06a5210c455299",
+      "size": 28791,
+      "normalized_sha256": "b5ba4e10470d4da11e461ff674ca200afae86212b28184d65e06a5210c455299"
     },
     "Sources/ClashBar/Resources/WebUI/metacubexd/compressed-dist.tgz": {
       "role": "index",
@@ -649,9 +649,9 @@
     },
     "Sources/ClashBar/Services/NetworkMonitorService.swift": {
       "role": "index",
-      "sha256": "4b4f88acf0dcb7b6f8fd22839e4c1cfde63b8a82b5d6c42419fc69dcb48259d0",
-      "size": 1075,
-      "normalized_sha256": "4b4f88acf0dcb7b6f8fd22839e4c1cfde63b8a82b5d6c42419fc69dcb48259d0"
+      "sha256": "dac645da0901c053d5bd48a66c87ebb0d2534b5a5686759c0bf997a39cad43c4",
+      "size": 2393,
+      "normalized_sha256": "dac645da0901c053d5bd48a66c87ebb0d2534b5a5686759c0bf997a39cad43c4"
     },
     "Sources/ClashBar/Services/ProxyHelperInstaller.swift": {
       "role": "index",
@@ -709,9 +709,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+ConfigMonitoring.swift": {
       "role": "index",
-      "sha256": "80697097ce9fc81c3bf9c046edd3303dbf74e57fa77634bc2ce6f6d6b0387fbf",
-      "size": 5869,
-      "normalized_sha256": "80697097ce9fc81c3bf9c046edd3303dbf74e57fa77634bc2ce6f6d6b0387fbf"
+      "sha256": "2dbc2348ef611ed2a2d9e6642cd97b7ba47e4085c981d4b03d7f912afc18fb26",
+      "size": 6873,
+      "normalized_sha256": "2dbc2348ef611ed2a2d9e6642cd97b7ba47e4085c981d4b03d7f912afc18fb26"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+EffectiveConfig.swift": {
       "role": "index",
@@ -727,9 +727,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Lifecycle.swift": {
       "role": "index",
-      "sha256": "4ae700ea19d083a1cab2c99125c28dd65dfe16c56dcfb546eca0dd6e9b3321d5",
-      "size": 26390,
-      "normalized_sha256": "4ae700ea19d083a1cab2c99125c28dd65dfe16c56dcfb546eca0dd6e9b3321d5"
+      "sha256": "577d1e852b2566fbba515e040c1140aa064b0a59b83ceda14f39855910876121",
+      "size": 26562,
+      "normalized_sha256": "577d1e852b2566fbba515e040c1140aa064b0a59b83ceda14f39855910876121"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+LocalConfig.swift": {
       "role": "index",
@@ -751,9 +751,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+NetworkMonitoring.swift": {
       "role": "index",
-      "sha256": "ef9b8e9222dd2b8a838b69c243b93309c9f3119a5c05b160f9f3182083528835",
-      "size": 5180,
-      "normalized_sha256": "ef9b8e9222dd2b8a838b69c243b93309c9f3119a5c05b160f9f3182083528835"
+      "sha256": "2d1f1c60b8183e8b3e5e376a8232c493486c91f973b023d44ade0280bdf295d9",
+      "size": 5746,
+      "normalized_sha256": "2d1f1c60b8183e8b3e5e376a8232c493486c91f973b023d44ade0280bdf295d9"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Persistence.swift": {
       "role": "index",
@@ -763,9 +763,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Polling.swift": {
       "role": "index",
-      "sha256": "f3bbfdb7e264175045c75a5338b16ab38b8ab183a02b919f322324eff067f492",
-      "size": 26400,
-      "normalized_sha256": "f3bbfdb7e264175045c75a5338b16ab38b8ab183a02b919f322324eff067f492"
+      "sha256": "94cdab90157ae446202e4512e7acb478de5f224aaf04fab46175da7b624323bf",
+      "size": 24825,
+      "normalized_sha256": "94cdab90157ae446202e4512e7acb478de5f224aaf04fab46175da7b624323bf"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Providers.swift": {
       "role": "index",
@@ -775,9 +775,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel+Proxy.swift": {
       "role": "index",
-      "sha256": "66c763ff040b0862803fb5e455d43b0dd40e9f150f6aa22eb6389f34474bf5aa",
-      "size": 17618,
-      "normalized_sha256": "66c763ff040b0862803fb5e455d43b0dd40e9f150f6aa22eb6389f34474bf5aa"
+      "sha256": "c86e7eeed2686a2c5a4b15ad027fdb4db0a593b9138394e8ae8bd4315055037b",
+      "size": 18962,
+      "normalized_sha256": "c86e7eeed2686a2c5a4b15ad027fdb4db0a593b9138394e8ae8bd4315055037b"
     },
     "Sources/ClashBar/ViewModels/AppViewModel+RemoteConfig.swift": {
       "role": "index",
@@ -841,9 +841,9 @@
     },
     "Sources/ClashBar/ViewModels/AppViewModel.swift": {
       "role": "index",
-      "sha256": "d42a50c5a04b4b6cae5a262018ac4b61aa63a3d8bb4634f5022ada41f3037990",
-      "size": 26966,
-      "normalized_sha256": "d42a50c5a04b4b6cae5a262018ac4b61aa63a3d8bb4634f5022ada41f3037990"
+      "sha256": "838bf7d92c908ec2078eadfc8e0ef4046d55634ca8999af25096171460b8c2fe",
+      "size": 26992,
+      "normalized_sha256": "838bf7d92c908ec2078eadfc8e0ef4046d55634ca8999af25096171460b8c2fe"
     },
     "Sources/ClashBar/ViewModels/AppViewModelTypes.swift": {
       "role": "index",
@@ -883,9 +883,9 @@
     },
     "Sources/ClashBar/ViewModels/ServiceStatusViewModel.swift": {
       "role": "index",
-      "sha256": "5ec09eb2c0731569179d61e856faa97b59230cff8de56641766951af016519b3",
-      "size": 13936,
-      "normalized_sha256": "5ec09eb2c0731569179d61e856faa97b59230cff8de56641766951af016519b3"
+      "sha256": "b8439ea9a89b0e68f6459212bf8cde96c858b4913704a23b4210cad93006e73a",
+      "size": 13949,
+      "normalized_sha256": "b8439ea9a89b0e68f6459212bf8cde96c858b4913704a23b4210cad93006e73a"
     },
     "Sources/ClashBar/ViewModels/StatusBarViewModel.swift": {
       "role": "index",
@@ -907,9 +907,9 @@
     },
     "Sources/ClashBar/ViewModels/Stores/ProxyStore.swift": {
       "role": "index",
-      "sha256": "bf736ecb7bb7bffb5e826995c246e1649c65ca29b70981b7b122bf6c0ef30a8f",
-      "size": 2663,
-      "normalized_sha256": "bf736ecb7bb7bffb5e826995c246e1649c65ca29b70981b7b122bf6c0ef30a8f"
+      "sha256": "d3ea9d1cd23f6f415b091fb88bf86a6ecc9a2522b6c3dcd5829ff3d298400867",
+      "size": 2676,
+      "normalized_sha256": "d3ea9d1cd23f6f415b091fb88bf86a6ecc9a2522b6c3dcd5829ff3d298400867"
     },
     "Sources/ClashBar/ViewModels/Stores/RemoteMachineStore.swift": {
       "role": "index",
@@ -1213,9 +1213,9 @@
     },
     "aoci.code.txt": {
       "role": "index",
-      "sha256": "39d21c8f5326c7267a3e8f8d7d08b4cf9e098c01bf1a249d8534c29d1b499243",
-      "size": 70375,
-      "normalized_sha256": "39d21c8f5326c7267a3e8f8d7d08b4cf9e098c01bf1a249d8534c29d1b499243"
+      "sha256": "01e419b11dbf22d91713faf8c155857fd7c655b4c3eaee5ed180707fd1d22b76",
+      "size": 72731,
+      "normalized_sha256": "01e419b11dbf22d91713faf8c155857fd7c655b4c3eaee5ed180707fd1d22b76"
     },
     "aoci.meta.txt": {
       "role": "index",

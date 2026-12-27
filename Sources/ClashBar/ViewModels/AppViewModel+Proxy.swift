@@ -141,15 +141,29 @@ extension AppViewModel {
     }
 
     func refreshGroupLatency(_ group: ProxyGroup) async {
-        groupLatencyLoading.insert(group.name)
+        guard !Task.isCancelled, groupLatencyLoading.insert(group.name).inserted else { return }
         defer { groupLatencyLoading.remove(group.name) }
 
         let testURL = group.testUrl?.trimmedNonEmpty ?? defaultHealthcheckURL
         let timeout = group.timeout.flatMap { $0 > 0 ? $0 : nil } ?? defaultHealthcheckTimeoutMilliseconds
         await runRefresh {
-            let response: GroupDelayMeasurement = try await self.clientOrThrow().request(
-                .groupDelay(name: group.name, url: testURL, timeout: timeout))
-            self.applyMeasuredNodeDelays(response.values)
+            let client = try self.clientOrThrow()
+            let generation = self.runtimeRefreshGeneration
+            let startedAt = Date()
+            let delays: [String: Int]
+            do {
+                let response: GroupDelayMeasurement = try await client.request(
+                    .groupDelay(name: group.name, url: testURL, timeout: timeout))
+                delays = response.values
+            } catch {
+                guard ProxyDelayHistory.isTestFailure(error) else { throw error }
+                delays = [:]
+            }
+            try Task.checkCancellation()
+            guard client === self.apiClient, generation == self.runtimeRefreshGeneration else {
+                throw CancellationError()
+            }
+            self.applyMeasuredNodeDelays(group.measuredDelays(delays), startedAt: startedAt)
             await self.refreshProxyGroups()
         }
     }
@@ -176,7 +190,7 @@ extension AppViewModel {
 
     func refreshProxyLatency(group: String, node: String) async {
         let key = ProxyLatencyTestKey(group: group, node: node)
-        guard !self.proxyLatencyTesting.contains(key) else { return }
+        guard !Task.isCancelled, !self.proxyLatencyTesting.contains(key) else { return }
 
         self.proxyLatencyTesting.insert(key)
         defer { self.proxyLatencyTesting.remove(key) }
@@ -186,20 +200,34 @@ extension AppViewModel {
         let timeout = proxyGroup?.timeout.flatMap { $0 > 0 ? $0 : nil } ?? defaultHealthcheckTimeoutMilliseconds
 
         await runRefresh {
-            let response: DelayMeasurement = try await self.clientOrThrow().request(
-                .proxyDelay(name: node, url: testURL, timeout: timeout))
-            guard let value = response.value else { return }
-            self.applyMeasuredNodeDelays([node: value])
+            let client = try self.clientOrThrow()
+            let generation = self.runtimeRefreshGeneration
+            let startedAt = Date()
+            let value: Int
+            do {
+                let response: DelayMeasurement = try await client.request(
+                    .proxyDelay(name: node, url: testURL, timeout: timeout))
+                value = response.value ?? 0
+            } catch {
+                guard ProxyDelayHistory.isTestFailure(error) else { throw error }
+                value = 0
+            }
+            try Task.checkCancellation()
+            guard client === self.apiClient, generation == self.runtimeRefreshGeneration else {
+                throw CancellationError()
+            }
+            self.applyMeasuredNodeDelays([node: value], startedAt: startedAt)
         }
     }
 
-    private func applyMeasuredNodeDelays(_ delays: [String: Int]) {
+    private func applyMeasuredNodeDelays(_ delays: [String: Int], startedAt: Date) {
         guard !delays.isEmpty else { return }
 
+        let completedAt = Date()
         var samples = self.proxyDelaySamples
         for (name, delay) in delays {
             var series = samples[name] ?? []
-            series.append(delay)
+            series.append(ProxyDelaySample(delay: delay, time: completedAt, startedAt: startedAt))
             if series.count > ProxyDelayHistory.limit {
                 series = Array(series.suffix(ProxyDelayHistory.limit))
             }
@@ -227,13 +255,13 @@ extension AppViewModel {
     func delaySamples(group: String, node: String, fallbackToGroupHistory: Bool = false) -> [Int] {
         for name in self.proxySelectionChain(startingAt: node).reversed() {
             if let samples = self.proxyDelaySamples[name], !samples.isEmpty {
-                return samples
+                return samples.map(\.delay)
             }
         }
         if fallbackToGroupHistory {
             for name in self.proxySelectionChain(startingAt: group).reversed() {
                 if let samples = self.proxyDelaySamples[name], !samples.isEmpty {
-                    return samples
+                    return samples.map(\.delay)
                 }
             }
         }

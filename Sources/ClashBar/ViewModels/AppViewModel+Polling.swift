@@ -432,10 +432,15 @@ extension AppViewModel {
     func refreshProxyGroups() async {
         await runRefresh {
             let client = try self.clientOrThrow()
+            let generation = self.runtimeRefreshGeneration
             async let groupsTask: ProxyGroupsResponse = client.request(.proxies)
             async let providersTask = self.fetchProxyProvidersSummarySafely(client: client)
 
             let (resolvedGroups, providersResult) = try await (groupsTask, providersTask)
+            try Task.checkCancellation()
+            guard client === self.apiClient, generation == self.runtimeRefreshGeneration else {
+                throw CancellationError()
+            }
             self.noteProxyProvidersAPIAvailability(error: providersResult.error)
             self.applyProxyGroupsResponse(resolvedGroups, proxyProviders: providersResult.providers)
         }
@@ -497,7 +502,7 @@ extension AppViewModel {
             }
             .map(\.element)
 
-        var delaySamples: [String: [Int]] = [:]
+        var delaySamples: [String: [ProxyDelaySample]] = [:]
         var nodeTypes: [String: String] = [:]
         for proxy in response.proxies.values {
             if proxy.all.isEmpty, let type = proxy.type.trimmedNonEmpty {
@@ -528,64 +533,14 @@ extension AppViewModel {
     }
 
     private static func mergeProxyDelaySamples(
-        api: [String: [Int]],
-        previous: [String: [Int]]) -> [String: [Int]]
+        api: [String: [ProxyDelaySample]],
+        previous: [String: [ProxyDelaySample]]) -> [String: [ProxyDelaySample]]
     {
         var merged = api
         for (name, existing) in previous {
-            guard !existing.isEmpty else { continue }
-            guard let apiSamples = api[name], !apiSamples.isEmpty else {
-                merged[name] = Array(existing.suffix(ProxyDelayHistory.limit))
-                continue
-            }
-            merged[name] = Self.mergeDelaySeries(api: apiSamples, previous: existing)
+            merged[name] = ProxyDelayHistory.merge(api: api[name] ?? [], previous: existing)
         }
         return merged
-    }
-
-    private static func mergeDelaySeries(api: [Int], previous: [Int]) -> [Int] {
-        let limit = ProxyDelayHistory.limit
-
-        func overlap(from earlier: [Int], to later: [Int]) -> Int {
-            let maximum = min(earlier.count, later.count)
-            guard maximum > 0 else { return 0 }
-            for count in stride(from: maximum, through: 1, by: -1)
-                where earlier.suffix(count).elementsEqual(later.prefix(count))
-            {
-                return count
-            }
-            return 0
-        }
-
-        let previousFollowsAPI = overlap(from: api, to: previous)
-        let apiFollowsPrevious = overlap(from: previous, to: api)
-
-        if previousFollowsAPI > apiFollowsPrevious {
-            let chosen = previous.count > previousFollowsAPI ? previous : api
-            return Array(chosen.suffix(limit))
-        }
-        if apiFollowsPrevious > previousFollowsAPI {
-            let chosen = api.count > apiFollowsPrevious ? api : previous
-            return Array(chosen.suffix(limit))
-        }
-        if previousFollowsAPI > 0 {
-            let chosen = previous.count >= api.count ? previous : api
-            return Array(chosen.suffix(limit))
-        }
-
-        if previous.last == api.last {
-            let chosen = previous.count >= api.count ? previous : api
-            return Array(chosen.suffix(limit))
-        }
-
-        if previous.count >= api.count {
-            return Array(previous.suffix(limit))
-        }
-        var stitched = api
-        if let localLast = previous.last {
-            stitched.append(localLast)
-        }
-        return Array(stitched.suffix(limit))
     }
 
     func refreshConnections() async {

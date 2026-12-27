@@ -74,6 +74,11 @@ extension AppViewModel {
                 return
             }
 
+            if trigger == .networkRecovery, !self.canResumeAfterNetworkLoss {
+                preserveLocalSettingsOnNextSync = false
+                return
+            }
+
             let launchController = applyExternalControllerFromSelectedConfigFile(configPath: configPath)
             statusText = "Starting"
             _ = try await self.processManager.startAsync(configPath: configPath, controller: launchController)
@@ -117,12 +122,12 @@ extension AppViewModel {
     func stopCore(trigger: StopTrigger = .manual) async {
         guard !self.isRemoteTarget else { return }
         if trigger == .manual, dashboardConfigBusy { return }
-        guard !isCoreActionProcessing else { return }
-        self.cancelCoreBootstrap()
-        await self.waitForProxyPortRetryToStop()
         if trigger == .manual {
             shouldResumeCoreAfterNetworkRecovery = false
         }
+        guard !isCoreActionProcessing else { return }
+        self.cancelCoreBootstrap()
+        await self.waitForProxyPortRetryToStop()
         let recoverySnapshotBeforeStop = self.currentCoreFeatureRecoverySnapshot()
         coreActionState = .stopping
         defer { coreActionState = .idle }

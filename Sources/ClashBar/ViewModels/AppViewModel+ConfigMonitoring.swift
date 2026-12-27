@@ -1,5 +1,18 @@
 import Foundation
 
+struct ConfigFileSignature: Equatable, Sendable {
+    let modifiedAt: Date?
+    let size: Int
+    let fileNumber: UInt64?
+
+    init(url: URL) {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.resolvingSymlinksInPath().path)
+        self.modifiedAt = attributes?[.modificationDate] as? Date
+        self.size = attributes?[.size] as? Int ?? -1
+        self.fileNumber = attributes?[.systemFileNumber] as? UInt64
+    }
+}
+
 @MainActor
 extension AppViewModel {
     func startConfigDirectoryMonitoringIfNeeded() {
@@ -32,11 +45,11 @@ extension AppViewModel {
         self.pendingConfigChangeRestart = false
     }
 
-    private func scheduleConfigDirectoryRefresh(delayNanoseconds: UInt64 = 350_000_000) {
+    private func scheduleConfigDirectoryRefresh(delayNanoseconds: UInt64 = 1_000_000_000) {
+        guard self.configDirectoryMonitor != nil else { return }
         self.configDirectoryDebounceTask?.cancel()
         self.configDirectoryDebounceTask = Task { [weak self] in
             guard await (try? Task.sleep(nanoseconds: delayNanoseconds)) != nil else { return }
-            self?.configDirectoryDebounceTask = nil
             await self?.handleConfigDirectoryChangesIfNeeded()
         }
     }
@@ -74,53 +87,58 @@ extension AppViewModel {
             return
         }
         guard self.pendingConfigChangeRestart || selectedConfigChanged else { return }
-        if dashboardConfigBusy {
-            pendingConfigChangeRestart = true
-            scheduleConfigDirectoryRefresh(delayNanoseconds: 500_000_000)
-            return
-        }
-        if let record = try? effectiveConfigTransaction.currentRecord(),
-           record.baseName == selectedConfigName {
-            _ = await applyDashboardConfiguration(baseName: record.baseName, changes: record.changes)
-            self.pendingConfigChangeRestart = false
-            return
-        }
-        guard self.isRuntimeRunning else {
-            self.pendingConfigChangeRestart = false
-            return
-        }
-
-        if self.isCoreActionProcessing {
-            if selectedConfigChanged, !self.isTunSyncing {
+        if self.dashboardConfigBusy || self.isCoreActionProcessing {
+            if self.dashboardConfigBusy || !self.isTunSyncing {
                 self.pendingConfigChangeRestart = true
             }
             self.scheduleConfigDirectoryRefresh(delayNanoseconds: 500_000_000)
             return
         }
 
+        if let selected = self.configService.selectedConfig {
+            self.pendingConfigChangeRestart = true
+            guard let signature = scan.1[selected.lastPathComponent] else {
+                self.scheduleConfigDirectoryRefresh()
+                return
+            }
+            // The first scan may have caught an in-place write between chunks.
+            guard await (try? Task.sleep(for: .milliseconds(500))) != nil, !Task.isCancelled else { return }
+            guard self.configService.selectedConfig == selected, !self.isRemoteTarget else {
+                self.pendingConfigChangeRestart = false
+                return
+            }
+            let current = ConfigFileSignature(url: selected)
+            guard current == signature, !self.dashboardConfigBusy, !self.isCoreActionProcessing else {
+                self.scheduleConfigDirectoryRefresh()
+                return
+            }
+            // The next file event will retry a write that left the file empty.
+            guard current.size > 0 else {
+                self.pendingConfigChangeRestart = false
+                return
+            }
+        }
+
+        self.configDirectoryDebounceTask = nil
         self.pendingConfigChangeRestart = false
+        if let record = try? self.effectiveConfigTransaction.currentRecord(),
+           record.baseName == self.selectedConfigName {
+            _ = await self.applyDashboardConfiguration(baseName: record.baseName, changes: record.changes)
+            return
+        }
+        guard self.isRuntimeRunning else { return }
+
         self.appendLog(level: "info", message: self.tr("log.config.changed_restart"))
         await self.restartCore(trigger: .configSwitch)
     }
 
-    private nonisolated static func configFileSignatureSnapshot(for files: [URL]) -> [String: String] {
-        let keys: Set<URLResourceKey> = [.contentModificationDateKey, .fileSizeKey]
-        var snapshot: [String: String] = [:]
-
-        for fileURL in files {
-            let resolved = fileURL.resolvingSymlinksInPath()
-            let values = try? resolved.resourceValues(forKeys: keys)
-            let modifiedAt = values?.contentModificationDate?.timeIntervalSince1970 ?? 0
-            let size = values?.fileSize ?? -1
-            snapshot[fileURL.lastPathComponent] = "\(modifiedAt)-\(size)"
-        }
-
-        return snapshot
+    private nonisolated static func configFileSignatureSnapshot(for files: [URL]) -> [String: ConfigFileSignature] {
+        Dictionary(uniqueKeysWithValues: files.map { ($0.lastPathComponent, ConfigFileSignature(url: $0)) })
     }
 
     private func changedConfigFileNames(
-        previous: [String: String],
-        current: [String: String]) -> Set<String>
+        previous: [String: ConfigFileSignature],
+        current: [String: ConfigFileSignature]) -> Set<String>
     {
         let allNames = Set(previous.keys).union(current.keys)
         return Set(allNames.filter { previous[$0] != current[$0] })

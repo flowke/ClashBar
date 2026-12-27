@@ -297,7 +297,7 @@ final class ServiceStatusViewModel: ObservableObject {
         let tun: Bool
         let network: NetworkReachabilityStatus
         let effective: EffectiveConfigRecord?
-        let configSignatures: [String: String]
+        let configSignatures: [String: ConfigFileSignature]
         let selections: [String]
     }
 
