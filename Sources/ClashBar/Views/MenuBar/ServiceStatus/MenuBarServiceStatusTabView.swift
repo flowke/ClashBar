@@ -4,6 +4,7 @@ struct MenuBarServiceStatusTabView: TranslatingView {
     @ObservedObject var appViewModel: AppViewModel
     @ObservedObject var model: ServiceStatusViewModel
     @State private var isAddingService = false
+    @State private var lastCopy: (service: ServiceEndpoint, time: Date)?
 
     private var chinese: Bool { self.appViewModel.uiLanguage == .zhHans }
     private var isRemote: Bool { self.appViewModel.isRemoteTarget }
@@ -87,6 +88,12 @@ struct MenuBarServiceStatusTabView: TranslatingView {
         .padding(.horizontal, T.space8)
         .padding(.bottom, T.space4)
         .onAppear { self.model.observe(app: self.appViewModel) }
+        .task(id: self.lastCopy?.time) {
+            guard self.lastCopy != nil else { return }
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            self.lastCopy = nil
+        }
         .task(id: self.monitorID) {
             guard !self.appViewModel.isRemoteTarget, self.appViewModel.isRuntimeRunning else { return }
             let client = MihomoAPIService(
@@ -235,18 +242,39 @@ struct MenuBarServiceStatusTabView: TranslatingView {
                     .lineLimit(1)
                     .truncationMode(.middle)
                     .help(service.name)
+                    .accessibilityLabel(self.accessibilityText(service: service, row: row))
+                Spacer(minLength: 0)
+                self.copyURLButton(for: service)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
 
             self.measurementCell(row.current, kind: .current)
                 .frame(width: 92, alignment: .leading)
+                .accessibilityHidden(true)
             self.measurementCell(row.direct, kind: .direct)
                 .frame(width: 78, alignment: .leading)
+                .accessibilityHidden(true)
         }
         .frame(minHeight: 42)
         .contentShape(Rectangle())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(self.accessibilityText(service: service, row: row))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func copyURLButton(for service: ServiceEndpoint) -> some View {
+        let copied = self.lastCopy?.service == service
+        let title = copied ? self.text("已复制", "Copied") : self.text("复制测试网址", "Copy test URL")
+        return self.compactAsyncIconButton(
+            symbol: copied ? "checkmark.circle.fill" : "doc.on.doc",
+            label: "\(title)  \(service.url)",
+            tint: copied ? self.nativePositive : self.nativePrimaryLabel,
+            baseTint: copied ? self.nativePositive : self.nativeSecondaryLabel,
+            fontSize: T.FontSize.subheadline)
+        {
+            if self.appViewModel.copyTextToPasteboard(service.url) {
+                self.lastCopy = (service, Date())
+            }
+        }
+        .fixedSize()
     }
 
     private func measurementCell(_ result: ServiceProbeResult, kind: ServiceProbeKind) -> some View {

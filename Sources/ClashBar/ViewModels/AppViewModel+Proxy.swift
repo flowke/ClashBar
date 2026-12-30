@@ -418,10 +418,11 @@ extension AppViewModel {
         self.copyAndLog(self.formattedLogEntry(log), message: tr("log.logs.copied_entry"))
     }
 
-    func copyTextToPasteboard(_ text: String) {
+    @discardableResult
+    func copyTextToPasteboard(_ text: String) -> Bool {
         let pasteboard = NSPasteboard.general
         pasteboard.clearContents()
-        pasteboard.setString(text, forType: .string)
+        return pasteboard.setString(text, forType: .string)
     }
 
     func formattedLogEntry(_ log: AppErrorLogEntry) -> String {

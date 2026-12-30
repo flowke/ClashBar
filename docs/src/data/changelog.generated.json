@@ -2,6 +2,19 @@
   "ok": true,
   "releases": [
     {
+      "version": "v0.3.24",
+      "summary": "",
+      "categories": {
+        "feature": [
+          {
+            "text": "菜单栏「检测」页的每项服务都可以一键复制完整测试网址。将指针悬停在复制按钮上可预览网址，复制成功后按钮会短暂显示对勾。"
+          }
+        ],
+        "improve": [],
+        "fix": []
+      }
+    },
+    {
       "version": "v0.3.22",
       "summary": "",
       "categories": {
@@ -757,6 +770,6 @@
       }
     }
   ],
-  "generatedAt": "2026-11-29T06:08:57.969Z",
+  "generatedAt": "2026-12-30T15:23:34.720Z",
   "source": "CHANGELOG.md"
 }
