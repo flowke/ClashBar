@@ -2,13 +2,14 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-SOURCE="$ROOT/design/icons/app-icon-large-face-1024.png"
+MASTERS="$ROOT/design/icons/peek-cat"
 ASSETS="$ROOT/Sources/ClashBar/Resources/Assets.xcassets"
 ICONSET="$ROOT/design/icons/ClashBar.iconset"
+SOURCE="$ASSETS/BrandAppIcon.imageset/app-icon.png"
 
-# The confirmed large-face source is shared by AppKit, actool and packaging.
-test -f "$SOURCE"
-cp "$SOURCE" "$ASSETS/BrandAppIcon.imageset/app-icon.png"
+# Rasterize at the intrinsic SVG dimensions before downsampling.
+sips -s format png "$MASTERS/app.svg" --out "$SOURCE" >/dev/null
+sips -z 512 512 "$SOURCE" --out "$ASSETS/BrandLogo.imageset/logo.png" >/dev/null
 mkdir -p "$ICONSET"
 
 for size in 16 32 128 256 512; do
@@ -27,4 +28,10 @@ for size in 16 32 128 256 512; do
 done
 
 iconutil --convert icns "$ICONSET" --output "$ROOT/design/icons/ClashBar.icns"
-echo "Prepared BrandAppIcon, all AppIcon slots and ClashBar.icns from app-icon-large-face-1024.png"
+
+for state in Run Sleep Tun Warning; do
+  name=$(echo "$state" | tr '[:upper:]' '[:lower:]')
+  sips -s format png "$MASTERS/$name.svg" --out "$ASSETS/Brand$state.imageset/icon-$name.png" >/dev/null
+done
+swift "$ROOT/design/icons/build-header-assets.swift"
+echo "Prepared app, menu bar and panel icons from $MASTERS"

@@ -10,6 +10,7 @@ extension AppViewModel {
 
     func cancelPolling() {
         self.runtimeRefreshGeneration += 1
+        self.activatedTabRefreshGeneration += 1
         self.teardownStreams()
     }
 
@@ -63,6 +64,7 @@ extension AppViewModel {
     }
 
     func refreshFromAPI(includeSlowCalls: Bool) async {
+        guard !self.isSwitchingCoreBinary else { return }
         await self.refreshHighFrequency()
         await self.refreshMediumFrequency()
         if includeSlowCalls {
@@ -90,6 +92,7 @@ extension AppViewModel {
         guard presented else { return }
         self.scheduleSystemProxyStatusRefresh()
         self.refreshManagedCoreMetadata()
+        self.checkForCoreUpdateIfNeeded()
         self.flushPendingTrafficSnapshotIfNeeded(immediately: true)
         self.scheduleRefreshForActivatedTab(activeMenuTab)
         Task { [weak self] in
@@ -171,6 +174,7 @@ extension AppViewModel {
     }
 
     func updateDataAcquisitionPolicy() {
+        guard !self.isSwitchingCoreBinary else { return }
         guard self.isRemoteTarget || self.processManager.isRunning else {
             self.ensurePeriodicTasksForCurrentVisibility()
             mediumFrequencyIntervalNanoseconds = foregroundMediumFrequencyIntervalNanoseconds
@@ -189,6 +193,7 @@ extension AppViewModel {
     }
 
     func refreshForActivatedTab(_ tab: RootTab, generation: Int? = nil) async {
+        guard !self.isSwitchingCoreBinary else { return }
         guard self.isRemoteTarget || self.processManager.isRunning else { return }
 
         func shouldContinueRefresh() -> Bool {

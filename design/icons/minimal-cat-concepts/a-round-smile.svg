@@ -1,0 +1,4 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024" role="img" aria-label="圆脸微笑">
+  <rect x="8" y="8" width="112" height="112" rx="27" fill="#2462EB"/>
+  <path fill="#FFFFFF" d="M31 58V36q0-8 7-4l14 10q12-3 24 0l14-10q7-4 7 4v22q5 8 5 16c0 17-16 27-38 27S26 91 26 74q0-8 5-16Z"/><path fill="#2462EB" d="M56 68a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0Zm25 0a4.5 4.5 0 1 1-9 0 4.5 4.5 0 1 1 9 0Z"/><path d="M57 80q7 8 14 0" fill="none" stroke="#2462EB" stroke-width="5.5" stroke-linecap="round"/>
+</svg>

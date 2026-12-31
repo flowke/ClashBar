@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" viewBox="0 0 36 36">
+  <title>ClashBar · 搭爪 · 休眠</title>
+  <mask id="cut" maskUnits="userSpaceOnUse" x="0" y="0" width="36" height="36">
+    <path fill="#fff" d="M0 0H36V36H0Z"/>
+    <path d="M9.8 23.2q1.9 2.1 4.1-.1 M20.1 22.9q1.9 2.1 4.1-.1" fill="none" stroke="#000" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"/>
+  </mask>
+  <g fill="#000" mask="url(#cut)">
+    <path d="M3.2 29.05 Q1.96 29 2.2 27.8 C2.7 25.3 4.7 23 6.1 21 C7.2 19.4 6.2 15.1 8 14.7 C9.5 14.4 12 17.3 14.2 17.3 C16.3 17.3 18 16.8 20 16.8 C22.4 16.8 24.2 13 26 13.4 C27.7 13.8 27.3 18.1 28.6 19.4 C31.1 21.9 33.4 24 33.8 26.8 Q34.1 28 32.9 28.12 Q18 30.4 3.2 29.05Z"/>
+  </g>
+  <path d="M13 5h6l-6 6h6" fill="none" stroke="#000" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

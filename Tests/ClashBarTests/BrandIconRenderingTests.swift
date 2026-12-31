@@ -92,23 +92,29 @@ final class BrandIconRenderingTests: XCTestCase {
         }
     }
 
-    func testSolidStatesKeepTransparentEyesMouthAndShield() throws {
-        for (image, masterWidth) in [(BrandIcon.runImage, 112), (BrandIcon.tunImage, 128)] {
-            let source = try XCTUnwrap(image)
+    func testMenuBarEyesCheeksAndBadgeCutouts() throws {
+        // Points are relative to the exported PNG at a width of 36 units.
+        let cases: [(image: NSImage?, clear: [(Int, Int)], solid: [(Int, Int)])] = [
+            (BrandIcon.runImage, [(14, 19), (23, 18)], [(18, 19), (26, 23)]),
+            (BrandIcon.sleepImage, [(13, 22), (23, 22)], [(18, 22), (26, 25)]),
+            (BrandIcon.tunImage, [(9, 19), (17, 18), (21, 21)], [(13, 18), (27, 24)]),
+            (BrandIcon.warningImage, [(9, 18), (17, 17), (19, 21), (26, 21), (26, 27)], [(13, 18), (30, 27)]),
+        ]
+        for artwork in cases {
+            let source = try XCTUnwrap(artwork.image)
             let bitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(source.tiffRepresentation)))
-            for point in [(35, 46), (77, 46), (52, 65)] {
-                let column = point.0 * bitmap.pixelsWide / masterWidth
-                let row = point.1 * bitmap.pixelsHigh / 88
-                XCTAssertLessThan(try XCTUnwrap(bitmap.colorAt(x: column, y: row)).alphaComponent, 0.05)
+            func alpha(at point: (Int, Int)) throws -> CGFloat {
+                let x = point.0 * bitmap.pixelsWide / 36
+                let y = point.1 * bitmap.pixelsWide / 36
+                return try XCTUnwrap(bitmap.colorAt(x: x, y: y)).alphaComponent
             }
-            XCTAssertGreaterThan(try XCTUnwrap(bitmap.colorAt(x: 55 * bitmap.pixelsWide / masterWidth, y: 30 * bitmap.pixelsHigh / 88)).alphaComponent, 0.95)
+            for point in artwork.clear {
+                XCTAssertLessThan(try alpha(at: point), 0.05)
+            }
+            for point in artwork.solid {
+                XCTAssertGreaterThan(try alpha(at: point), 0.95)
+            }
         }
-        let tun = try XCTUnwrap(BrandIcon.tunImage)
-        let bitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(tun.tiffRepresentation)))
-        let leftHalf = try XCTUnwrap(bitmap.colorAt(x: 87 * bitmap.pixelsWide / 128, y: 66 * bitmap.pixelsHigh / 88))
-        let rightHalf = try XCTUnwrap(bitmap.colorAt(x: 96 * bitmap.pixelsWide / 128, y: 66 * bitmap.pixelsHigh / 88))
-        XCTAssertLessThan(leftHalf.alphaComponent, 0.05)
-        XCTAssertGreaterThan(rightHalf.alphaComponent, 0.95)
     }
 
     func testPanelSleepUsesLatestMenuBarTemplateArtwork() throws {
@@ -119,7 +125,7 @@ final class BrandIconRenderingTests: XCTestCase {
         XCTAssertTrue(panel.isTemplate)
     }
 
-    func testPanelWarningUsesBadgeFreeMenuBarArtwork() throws {
+    func testPanelWarningSharesMenuBarWarningSilhouette() throws {
         let panel = try XCTUnwrap(BrandIcon.headerImage(for: .warning))
         let menuBar = try XCTUnwrap(BrandIcon.warningImage)
         let panelBitmap = try XCTUnwrap(NSBitmapImageRep(data: try XCTUnwrap(panel.tiffRepresentation)))

@@ -45,7 +45,7 @@ enum JSONValue: Sendable {
 enum Endpoint {
     private static let proxyProvidersPath = "/providers/proxies"
     private static let ruleProvidersPath = "/providers/rules"
-    private static let coreUpgradeRequestBody: [String: String] = ["path": "", "payload": ""]
+    private static let geoUpgradeRequestBody: [String: String] = ["path": "", "payload": ""]
 
     case version
     case traffic
@@ -77,7 +77,6 @@ enum Endpoint {
     case closeConnection(id: String)
     case flushFakeIPCache
     case flushDNSCache
-    case upgradeCore
     case upgradeGeo
 
     var method: HTTPMethod {
@@ -92,7 +91,7 @@ enum Endpoint {
             .patch
         case .closeAllConnections, .closeConnection:
             .delete
-        case .flushFakeIPCache, .flushDNSCache, .upgradeCore, .upgradeGeo:
+        case .flushFakeIPCache, .flushDNSCache, .upgradeGeo:
             .post
         }
     }
@@ -125,7 +124,6 @@ enum Endpoint {
         case let .closeConnection(id): "/connections/\(id.urlPathSegmentEscaped)"
         case .flushFakeIPCache: "/cache/fakeip/flush"
         case .flushDNSCache: "/cache/dns/flush"
-        case .upgradeCore: "/upgrade"
         case .upgradeGeo: "/upgrade/geo"
         }
     }
@@ -159,8 +157,8 @@ enum Endpoint {
             }
         case let .switchProxy(_, target):
             try? JSONSerialization.data(withJSONObject: ["name": target])
-        case .upgradeCore, .upgradeGeo:
-            try? JSONSerialization.data(withJSONObject: Self.coreUpgradeRequestBody)
+        case .upgradeGeo:
+            try? JSONSerialization.data(withJSONObject: Self.geoUpgradeRequestBody)
         default:
             nil
         }
@@ -174,7 +172,7 @@ enum Endpoint {
              let .proxyDelay(_, _, timeout),
              let .proxyProviderProxyHealthcheck(_, _, _, timeout):
             max(5, TimeInterval(timeout) / 1000.0 + 2)
-        case .upgradeCore, .upgradeGeo:
+        case .upgradeGeo:
             60
         default:
             2

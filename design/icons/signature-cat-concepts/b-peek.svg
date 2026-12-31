@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 128 128">
+  <title>ClashBar · 探头</title>
+  <path fill="#F3EBDD" d="M47 8H81C108 8 120 20 120 47V81C120 108 108 120 81 120H47C20 120 8 108 8 81V47C8 20 20 8 47 8Z"/>
+  <clipPath id="tile-crop"><path d="M47 8H81C108 8 120 20 120 47V81C120 108 108 120 81 120H47C20 120 8 108 8 81V47C8 20 20 8 47 8Z"/></clipPath>
+  <g clip-path="url(#tile-crop)">
+    <path fill="#2847D4" d="M37 128V95c0-11 3-22 9-30l-4-21c-1-4 4-7 7-5l22 13c7-2 15-3 23-2l15-19c3-4 8-2 9 2l5 25c9 6 14 15 14 27v43Z"/>
+    <path d="M74 80v3m22-8v3" fill="none" stroke="#F3EBDD" stroke-width="8" stroke-linecap="round"/>
+  </g>
+</svg>

@@ -11,14 +11,15 @@ enum CoreInstallationError: Error {
 }
 
 enum CoreInstallationService {
-    struct Release: Decodable {
-        struct Asset: Decodable {
+    struct Release: Decodable, Sendable {
+        struct Asset: Decodable, Sendable {
             let name: String
             let browserDownloadURL: URL
             let digest: String?
+            var size: Int64?
 
             enum CodingKeys: String, CodingKey {
-                case name, digest
+                case name, digest, size
                 case browserDownloadURL = "browser_download_url"
             }
         }
@@ -73,7 +74,20 @@ enum CoreInstallationService {
         try await self.install(in: directory, session: session)
     }
 
-    static func install(in directory: URL, session: URLSession) async throws {
+    struct Package: Sendable {
+        let version: String
+        let asset: Release.Asset
+
+        func isNewer(than installed: String) -> Bool {
+            let current = installed.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard current.range(of: #"^v?[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else {
+                return false
+            }
+            return AppSemanticVersion.isNewerRelease(tagName: self.version, than: current)
+        }
+    }
+
+    static func latestPackage(session: URLSession) async throws -> Package {
         guard let architecture = self.architecture else { throw CoreInstallationError.unsupportedArchitecture }
         var request = URLRequest(url: URL(string: "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest")!)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
@@ -81,26 +95,75 @@ enum CoreInstallationService {
         let (data, response) = try await session.data(for: request)
         try self.checkResponse(response)
         let release = try JSONDecoder().decode(Release.self, from: data)
-        let asset = try self.selectAsset(from: release, architecture: architecture)
-        let (download, downloadResponse) = try await session.download(from: asset.browserDownloadURL)
-        try self.checkResponse(downloadResponse)
+        guard release.tagName.range(of: #"^v[0-9]+\.[0-9]+\.[0-9]+$"#, options: .regularExpression) != nil else {
+            throw CoreInstallationError.invalidRelease
+        }
+        return try Package(version: release.tagName, asset: self.selectAsset(from: release, architecture: architecture))
+    }
 
+    static func install(in directory: URL, session: URLSession) async throws {
+        let package = try await self.latestPackage(session: session)
+        try await self.install(package, in: directory, session: session)
+    }
+
+    static func install(
+        _ package: Package, in directory: URL, session: URLSession,
+        progress: @escaping @Sendable (Int) -> Void = { _ in },
+        verifying: @Sendable () async -> Void = {}) async throws
+    {
+        guard let architecture = self.architecture, let digest = package.asset.digest else {
+            throw CoreInstallationError.invalidRelease
+        }
         let manager = FileManager.default
         try manager.createDirectory(at: directory, withIntermediateDirectories: true)
         let temporaryDirectory = directory.appendingPathComponent(".install-\(UUID().uuidString)", isDirectory: true)
         try manager.createDirectory(at: temporaryDirectory, withIntermediateDirectories: false)
         defer { try? manager.removeItem(at: temporaryDirectory) }
         let archive = temporaryDirectory.appendingPathComponent("mihomo.gz")
-        try manager.moveItem(at: download, to: archive)
+        try await self.download(package.asset, to: archive, session: session, progress: progress)
+        try Task.checkCancellation()
+        await verifying()
         try Task.checkCancellation()
         let installTask = Task.detached {
-            try self.installArchive(archive, digest: asset.digest!, architecture: architecture,
+            try self.installArchive(archive, digest: digest, architecture: architecture,
                                     destination: directory.appendingPathComponent("mihomo"))
         }
         try await withTaskCancellationHandler {
             try await installTask.value
         } onCancel: {
             installTask.cancel()
+        }
+    }
+
+    private static func download(
+        _ asset: Release.Asset, to archive: URL, session: URLSession,
+        progress: @escaping @Sendable (Int) -> Void) async throws
+    {
+        let (completion, result) = AsyncThrowingStream<Void, Error>.makeStream()
+        let task = session.downloadTask(with: asset.browserDownloadURL) { temporary, response, error in
+            do {
+                if let error { throw error }
+                guard let temporary, let response else { throw CoreInstallationError.invalidRelease }
+                try self.checkResponse(response)
+                try FileManager.default.moveItem(at: temporary, to: archive)
+                result.finish()
+            } catch {
+                result.finish(throwing: error)
+            }
+        }
+        let observation = task.observe(\.countOfBytesReceived, options: [.old, .new]) { task, change in
+            let size = task.countOfBytesExpectedToReceive > 0 ? task.countOfBytesExpectedToReceive : asset.size ?? 0
+            guard size > 0, let received = change.newValue else { return }
+            let scale = 100 / Double(size)
+            let percent = Int(Double(received) * scale)
+            if percent != Int(Double(change.oldValue ?? 0) * scale) { progress(min(100, percent)) }
+        }
+        defer { observation.invalidate() }
+        task.resume()
+        try await withTaskCancellationHandler {
+            for try await _ in completion {}
+        } onCancel: {
+            task.cancel()
         }
     }
 
@@ -356,8 +419,9 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
         stop()
     }
 
-    func validateConfig(configPath: String) throws {
-        let binary = try resolveMihomoBinary()
+    func validateConfig(configPath: String, candidate: URL? = nil) throws {
+        let binary = try candidate?.path ?? resolveMihomoBinary()
+        if candidate != nil { try self.validateBinarySecurity(at: binary) }
 
         let workingDirectoryURL = Self.resolveWorkingDirectoryURL(configPath: configPath)
 
@@ -415,8 +479,12 @@ final class MihomoProcessManager: MihomoControlling, @unchecked Sendable {
     }
 
     func validateConfigAsync(configPath: String) async throws {
+        try await self.validateConfigAsync(configPath: configPath, candidate: nil)
+    }
+
+    func validateConfigAsync(configPath: String, candidate: URL?) async throws {
         try await self.runBlockingOperation(on: self.validationQueue) {
-            try self.validateConfig(configPath: configPath)
+            try self.validateConfig(configPath: configPath, candidate: candidate)
         }
     }
 

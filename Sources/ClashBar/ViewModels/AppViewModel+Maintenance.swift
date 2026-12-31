@@ -1,13 +1,59 @@
+import Combine
 import Foundation
 
 @MainActor
+final class CoreDownloadProgress: ObservableObject {
+    @Published var percent: Int?
+}
+
+@MainActor
 extension AppViewModel {
+    var availableCoreUpdate: CoreInstallationService.Package? {
+        guard !self.isRemoteTarget, self.isMihomoCoreAvailable,
+              let package = self.latestCorePackage, package.isNewer(than: self.version) else { return nil }
+        return package
+    }
+
+    func checkForCoreUpdateIfNeeded() {
+        guard !self.isRemoteTarget, self.isMihomoCoreAvailable, !self.isCoreUpgradeInFlight,
+              self.coreReleaseCheckTask == nil, Date() >= self.nextCoreReleaseCheck else { return }
+        self.coreReleaseCheckTask = Task { [weak self] in
+            let session = URLSessionFactory.makeEphemeralSession(options: .init(
+                timeoutIntervalForRequest: 8, timeoutIntervalForResource: 15))
+            defer { session.invalidateAndCancel() }
+            let package = try? await CoreInstallationService.latestPackage(session: session)
+            guard let self, !Task.isCancelled else { return }
+            self.coreReleaseCheckTask = nil
+            self.latestCorePackage = package
+            self.nextCoreReleaseCheck = Date().addingTimeInterval(package == nil ? 300 : 3600)
+        }
+    }
+
+    var isCoreUpgradeInFlight: Bool {
+        switch self.coreUpgradeState {
+        case .installing, .downloading, .verifying, .switching, .restoring, .rollingBack: true
+        case .idle, .succeeded, .rolledBack, .failed: false
+        }
+    }
+
+    var isSwitchingCoreBinary: Bool {
+        switch self.coreUpgradeState {
+        case .switching, .restoring, .rollingBack: true
+        default: false
+        }
+    }
+
+    var canUpgradeCore: Bool {
+        !self.isRemoteTarget && self.processManager.isRunning && self.isPrimaryCoreActionEnabled
+            && !self.dashboardConfigBusy && !self.isTunSyncing && !self.isProxySyncing && !self.modeSwitchInFlight
+            && self.settingsSyncingKey == nil && !self.isRetryingProxyPorts
+    }
+
     func installOrUpgradeCore() async {
-        guard !self.isCoreUpgradeInFlight, !self.isCoreActionProcessing, !self.isCoreBootstrapInFlight else { return }
+        guard !self.isRemoteTarget, self.isPrimaryCoreActionEnabled, self.coreUpgradeTask == nil else { return }
         if self.needsMihomoCoreInstallation {
             self.coreUpgradeFeedbackClearTask?.cancel()
-            self.coreUpgradeFeedbackClearTask = nil
-            self.coreUpgradeState = .running
+            self.coreUpgradeState = .installing
             do {
                 try await CoreInstallationService.install(in: self.workingDirectoryManager.coreDirectoryURL)
                 self.refreshManagedCoreMetadata()
@@ -15,41 +61,113 @@ extension AppViewModel {
                 self.appendLog(level: "info", message: self.tr("log.core_install.success"))
                 self.scheduleCoreUpgradeFeedbackAutoClear()
             } catch {
-                let detail: String
-                switch error {
-                case CoreInstallationError.invalidRelease:
-                    detail = self.tr("ui.core.install.error.release")
-                case CoreInstallationError.unsupportedArchitecture:
-                    detail = self.tr("ui.core.install.error.architecture")
-                case CoreInstallationError.checksumMismatch:
-                    detail = self.tr("ui.core.install.error.checksum")
-                case CoreInstallationError.invalidBinary:
-                    detail = self.tr("ui.core.install.error.binary")
-                case let CoreInstallationError.downloadFailed(status):
-                    detail = self.tr("ui.core.install.error.http", status)
-                default:
-                    detail = error.localizedDescription
-                }
+                let detail = self.coreInstallationMessage(error)
                 self.coreUpgradeState = .failed(message: detail)
                 self.appendLog(level: "error", message: self.tr("log.core_install.failed", detail))
             }
-        } else if self.isRuntimeRunning {
-            await self.upgradeCore()
+            return
         }
+        guard self.canUpgradeCore, let package = self.availableCoreUpdate else { return }
+        self.coreUpgradeFeedbackClearTask?.cancel()
+        let progress = CoreDownloadProgress()
+        self.coreDownloadProgress = progress
+        self.coreUpgradeState = .downloading(version: package.version)
+        let task = Task { await self.upgradeCore(to: package, progress: progress) }
+        self.coreUpgradeTask = task
+        await task.value
+        self.coreUpgradeTask = nil
     }
 
-    func upgradeCore() async {
-        guard !self.isCoreUpgradeInFlight else { return }
+    func cancelCoreDownload() {
+        guard case .downloading = self.coreUpgradeState else { return }
+        self.coreUpgradeTask?.cancel()
+    }
 
-        self.coreUpgradeFeedbackClearTask?.cancel()
-        self.coreUpgradeFeedbackClearTask = nil
-        self.coreUpgradeState = .running
-
+    private func upgradeCore(to package: CoreInstallationService.Package, progress: CoreDownloadProgress) async {
+        let report: @Sendable (Int) -> Void = { percent in
+            Task { @MainActor in
+                if percent > (progress.percent ?? -1) { progress.percent = percent }
+            }
+        }
+        var didStopPolling = false
         do {
-            let response: CoreUpgradeResponse = try await self.clientOrThrow().request(.upgradeCore)
-            self.applyCoreUpgradeState(self.coreUpgradeState(from: response))
+            let service = try CoreUpgradeService(
+                binary: self.workingDirectoryManager.managedMihomoBinaryURL,
+                process: self.processManager, client: self.clientOrThrow(), controller: self.localExternalControllerDisplay,
+                webUI: self.webUIAssetService.prepareMihomoDirectory(), permissions: self.tunPermissionService)
+            try await service.upgrade(to: package, progress: report, source: {
+                try self.upgradeConfigSource()
+            }, stage: { state in
+                self.coreUpgradeState = state
+                if state == .switching {
+                    didStopPolling = true
+                    self.cancelProviderRefresh(reason: "core upgrade")
+                    self.cancelDeferredEditableSettingsOverlaySync()
+                    self.cancelPolling()
+                    self.apiStatus = .unknown
+                }
+            })
+            self.version = package.version
+            self.coreUpgradeState = .succeeded
+            self.appendLog(level: "info", message: self.tr("log.core_upgrade.updated", package.version))
         } catch {
-            self.applyCoreUpgradeState(self.coreUpgradeState(from: error))
+            if Task.isCancelled && !didStopPolling {
+                self.coreUpgradeState = .idle
+                return
+            }
+            let detail = self.coreInstallationMessage(error)
+            if case CoreUpgradeError.rolledBack = error {
+                self.coreUpgradeState = .rolledBack(message: detail)
+            } else {
+                self.coreUpgradeState = .failed(message: detail)
+            }
+            self.appendLog(level: "error", message: self.tr("log.core_upgrade.failed", detail))
+        }
+        if didStopPolling {
+            self.resetTrafficPresentation()
+            if self.processManager.isRunning {
+                self.statusText = "Running"
+                self.startPolling()
+                self.enqueueProviderRefresh(trigger: .restart)
+                self.scheduleSystemProxyStatusRefresh()
+            } else {
+                self.statusText = "Failed"
+                self.apiStatus = .failed
+                self.clearProxyPresentation()
+            }
+            self.enforceNetworkManagedCorePolicyIfNeeded()
+        }
+        self.scheduleCoreUpgradeFeedbackAutoClear()
+    }
+
+    private func upgradeConfigSource() throws -> URL {
+        guard !self.isRemoteTarget, !self.dashboardConfigBusy,
+              let selected = self.configService.selectedConfig, selected.lastPathComponent == self.selectedConfigName,
+              self.remoteConfigSubscriptions[self.selectedConfigName]?.isEnabled != false,
+              FileManager.default.fileExists(atPath: selected.path) else { throw CoreUpgradeError.configurationChanged }
+        guard let record = try self.effectiveConfigTransaction.currentRecord() else { return selected }
+        guard record.baseName == self.selectedConfigName, let file = self.effectiveConfigTransaction.currentFile(record) else {
+            throw CoreUpgradeError.configurationChanged
+        }
+        return file
+    }
+
+    private func coreInstallationMessage(_ error: Error) -> String {
+        switch error {
+        case CoreInstallationError.invalidRelease: self.tr("ui.core.install.error.release")
+        case CoreInstallationError.unsupportedArchitecture: self.tr("ui.core.install.error.architecture")
+        case CoreInstallationError.checksumMismatch: self.tr("ui.core.install.error.checksum")
+        case CoreInstallationError.invalidBinary: self.tr("ui.core.install.error.binary")
+        case let CoreInstallationError.downloadFailed(status): self.tr("ui.core.install.error.http", status)
+        case CoreUpgradeError.configurationChanged: self.tr("ui.footer.core_upgrade.config_changed")
+        case CoreUpgradeError.unhealthy: self.tr("ui.footer.core_upgrade.unhealthy")
+        case let CoreUpgradeError.rolledBack(reason):
+            self.tr("ui.footer.core_upgrade.rollback_detail", self.coreInstallationMessage(reason))
+        case let CoreUpgradeError.recoveryFailed(original, recovery, backup):
+            self.tr("ui.footer.core_upgrade.recovery_failed", self.coreInstallationMessage(original),
+                    self.coreInstallationMessage(recovery)) + (backup.map { " (\($0.path))" } ?? "")
+        case is TunPermissionServiceError: self.tunErrorMessage(error)
+        default: self.coreErrorMessage(error)
         }
     }
 
@@ -80,43 +198,11 @@ extension AppViewModel {
         }
     }
 
-    var isCoreUpgradeInFlight: Bool {
-        if case .running = self.coreUpgradeState {
-            return true
-        }
-        return false
-    }
-
     var isGeoUpdateInFlight: Bool {
         if case .updating = self.geoUpdateState {
             return true
         }
         return false
-    }
-
-    private func applyCoreUpgradeState(_ state: CoreUpgradeState) {
-        self.coreUpgradeState = state
-
-        switch state {
-        case .idle, .running:
-            return
-        case .succeeded:
-            self.appendLog(level: "info", message: tr("log.core_upgrade.updated"))
-            Task { [weak self] in
-                await self?.refreshCoreVersionAfterUpgradeIfPossible()
-            }
-        case let .alreadyLatest(version):
-            if let version, !version.isEmpty {
-                self.version = AppSemanticVersion.normalizedDisplayVersion(from: version)
-                self.appendLog(level: "info", message: tr("log.core_upgrade.latest_version", self.version))
-            } else {
-                self.appendLog(level: "info", message: tr("log.core_upgrade.latest"))
-            }
-        case let .failed(message):
-            self.appendLog(level: "error", message: tr("log.core_upgrade.failed", message))
-        }
-
-        self.scheduleCoreUpgradeFeedbackAutoClear()
     }
 
     private func applyGeoUpdateState(_ state: GeoUpdateState) {
@@ -164,56 +250,6 @@ extension AppViewModel {
         }
     }
 
-    private func refreshCoreVersionAfterUpgradeIfPossible() async {
-        do {
-            try await Task.sleep(nanoseconds: 750_000_000)
-        } catch {
-            return
-        }
-
-        guard !Task.isCancelled else { return }
-
-        do {
-            let versionInfo: VersionInfo = try await self.clientOrThrow().request(.version)
-            guard !Task.isCancelled else { return }
-            self.version = versionInfo.version
-        } catch {}
-    }
-
-    private func coreUpgradeState(from response: CoreUpgradeResponse) -> CoreUpgradeState {
-        if let status = response.status?.trimmedNonEmpty,
-           status.caseInsensitiveCompare("ok") == .orderedSame
-        {
-            return .succeeded
-        }
-
-        if let message = response.message?.trimmedNonEmpty {
-            return self.coreUpgradeState(fromMessage: message)
-        }
-
-        return .failed(message: tr("ui.common.unknown"))
-    }
-
-    private func coreUpgradeState(from error: Error) -> CoreUpgradeState {
-        if let apiError = error as? APIError,
-           case let .statusCode(_, responseBody) = apiError
-        {
-            if let data = responseBody.data(using: .utf8),
-               let response = try? JSONDecoder().decode(CoreUpgradeResponse.self, from: data)
-            {
-                let state = self.coreUpgradeState(from: response)
-                if case let .failed(message) = state, message == tr("ui.common.unknown") {
-                    return self.coreUpgradeState(fromMessage: responseBody)
-                }
-                return state
-            }
-
-            return self.coreUpgradeState(fromMessage: responseBody)
-        }
-
-        return self.coreUpgradeState(fromMessage: error.localizedDescription)
-    }
-
     private func geoUpdateFailureMessage(from error: Error) -> String {
         let raw: String = if let apiError = error as? APIError,
                              case let .statusCode(_, responseBody) = apiError
@@ -227,38 +263,6 @@ extension AppViewModel {
         return trimmed.isEmpty ? tr("ui.common.unknown") : trimmed
     }
 
-    private func coreUpgradeState(fromMessage message: String) -> CoreUpgradeState {
-        let trimmedMessage = message.trimmed
-        guard !trimmedMessage.isEmpty else {
-            return .failed(message: tr("ui.common.unknown"))
-        }
-
-        if self.isAlreadyLatestCoreUpgradeMessage(trimmedMessage) {
-            return .alreadyLatest(version: self.latestVersion(in: trimmedMessage))
-        }
-
-        return .failed(message: trimmedMessage)
-    }
-
-    private func isAlreadyLatestCoreUpgradeMessage(_ message: String) -> Bool {
-        message.range(
-            of: "already using latest version",
-            options: [.caseInsensitive, .diacriticInsensitive]) != nil
-    }
-
-    private func latestVersion(in message: String) -> String? {
-        let pattern = #"v?\d+(?:\.\d+)+"#
-        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
-        let range = NSRange(message.startIndex..<message.endIndex, in: message)
-        guard let match = regex.matches(in: message, range: range).last,
-              let swiftRange = Range(match.range, in: message)
-        else {
-            return nil
-        }
-
-        let raw = String(message[swiftRange])
-        return AppSemanticVersion.normalizedDisplayVersion(from: raw)
-    }
 }
 
 extension AppViewModel {

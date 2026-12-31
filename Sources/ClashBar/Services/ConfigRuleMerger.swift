@@ -286,6 +286,32 @@ struct ConfigRuleMerger {
         }
     }
 
+    /// Pin the active overlay before the replacement process opens its listeners.
+    func upgradeConfiguration(_ data: Data, runtime: ConfigSnapshot, webUI: URL) throws -> Data {
+        var document = try self.document(from: data)
+        try self.enableSelectionPersistence(in: &document)
+        document["external-ui"] = Node(webUI.path, .implicit, .doubleQuoted)
+        document["external-ui-url"] = nil
+        document["external-ui-name"] = nil
+        if let mode = runtime.mode { document["mode"] = Node(mode.lowercased()) }
+        if let level = runtime.logLevel { document["log-level"] = Node(level) }
+        for (key, value) in [("allow-lan", runtime.allowLan), ("ipv6", runtime.ipv6),
+                             ("tcp-concurrent", runtime.tcpConcurrent)] {
+            if let value { document[key] = Node(String(value), Tag(.bool)) }
+        }
+        for (key, value) in ProxyPortValues(config: runtime).patch {
+            if case let .int(port) = value { document[key] = Node(String(port), Tag(.int)) }
+        }
+        if let enabled = runtime.tunEnabled {
+            var tun = document["tun"] ?? Node([(Node, Node)]())
+            guard tun.mapping != nil else { throw ConfigRuleMergeError.invalidDocument }
+            tun["enable"] = Node(String(enabled), Tag(.bool))
+            if enabled, let stack = runtime.tun?.stack { tun["stack"] = Node(stack) }
+            document["tun"] = tun
+        }
+        return Data(try Yams.serialize(node: document).utf8)
+    }
+
     func enablingSelectionPersistence(_ data: Data) throws -> Data? {
         var document = try document(from: data)
         if document["profile"]?["store-selected"]?.scalar?.string == "true" { return nil }

@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <title>ClashBar · 墨蓝</title>
+  <defs>
+    <linearGradient id="surface" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#2C3B55"/>
+      <stop offset="1" stop-color="#151E30"/>
+    </linearGradient>
+  </defs>
+  <path d="M44 8h40c25 0 36 11 36 36v40c0 25-11 36-36 36H44C19 120 8 109 8 84V44C8 19 19 8 44 8Z" fill="url(#surface)" stroke="#3F506D" stroke-width="0.75"/>
+  <path d="M50 95c-12-3-19-10-19-21 0-6 2-12 5-16l1-20a3 3 0 0 1 5-2l13 11c6-1 12-1 18 0l13-11a3 3 0 0 1 5 2l1 20c3 4 5 10 5 16 0 15-13 22-33 22" fill="none" stroke="#E9EFF7" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M51 70v1m26-1v1" fill="none" stroke="#E9EFF7" stroke-width="7" stroke-linecap="round"/>
+</svg>

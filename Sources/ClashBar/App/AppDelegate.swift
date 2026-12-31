@@ -65,6 +65,16 @@ final class ClashBarAppDelegate: NSObject, NSApplicationDelegate, NSWindowDelega
         window.makeKeyAndOrderFront(nil)
     }
 
+    func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        guard let upgrade = self.appViewModel.coreUpgradeTask else { return .terminateNow }
+        self.appViewModel.cancelCoreDownload()
+        Task {
+            await upgrade.value
+            sender.reply(toApplicationShouldTerminate: true)
+        }
+        return .terminateLater
+    }
+
     func applicationWillTerminate(_ notification: Notification) {
         for observer in self.windowObservers {
             NotificationCenter.default.removeObserver(observer)

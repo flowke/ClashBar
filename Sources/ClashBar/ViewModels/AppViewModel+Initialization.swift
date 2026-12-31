@@ -13,7 +13,8 @@ extension AppViewModel {
             }
             managedProcess.onTermination = { [weak self] code in
                 Task { @MainActor in
-                    guard self?.isRemoteTarget != true else { return }
+                    guard self?.isRemoteTarget != true, self?.isSwitchingCoreBinary != true,
+                          self?.processManager.isRunning != true else { return }
                     self?.cancelCoreBootstrap()
                     let message = self?.tr("log.process.terminated", code) ?? ""
                     self?.statusText = "Failed"

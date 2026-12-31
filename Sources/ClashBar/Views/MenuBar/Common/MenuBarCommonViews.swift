@@ -56,14 +56,42 @@ extension MenuBarRootView {
 
         return VStack(spacing: 0) {
             HStack(spacing: T.space6) {
-                HStack(spacing: T.space6) {
-                    self.footerInfo(
-                        tr("ui.footer.core_mihomo", self.footerMihomoVersionText),
-                        url: mihomoRepositoryURL,
-                        iconSystemName: mihomoSymbol)
-
-                    self.footerCoreUpgradeControl
+                HStack(spacing: T.space4) {
+                    switch self.appViewModel.coreUpgradeState {
+                    case .idle, .installing:
+                        self.footerInfo(
+                            tr("ui.footer.core_mihomo", self.footerMihomoVersionText),
+                            url: mihomoRepositoryURL, iconSystemName: mihomoSymbol)
+                        if let package = self.appViewModel.availableCoreUpdate {
+                            self.footerCoreUpgradeControl(version: package.version)
+                        }
+                    case let .downloading(version):
+                        CoreDownloadView(progress: self.appViewModel.coreDownloadProgress, version: version)
+                        Button { self.appViewModel.cancelCoreDownload() } label: {
+                            Image(systemName: "xmark.circle.fill")
+                                .frame(width: 18, height: 18)
+                        }
+                        .buttonStyle(.plain)
+                        .help(self.tr("ui.action.cancel"))
+                        .accessibilityLabel(self.tr("ui.action.cancel"))
+                    case .verifying: self.footerActivity("ui.footer.core_upgrade.verifying")
+                    case .switching: self.footerActivity("ui.footer.core_upgrade.switching")
+                    case .restoring: self.footerActivity("ui.footer.core_upgrade.restoring")
+                    case .rollingBack: self.footerActivity("ui.footer.core_upgrade.rolling_back")
+                    case .succeeded:
+                        Label(self.tr("ui.footer.core_upgrade.success", self.footerMihomoVersionText),
+                              systemImage: "checkmark.circle.fill").foregroundStyle(self.nativePositive)
+                    case let .rolledBack(message):
+                        Label(self.tr("ui.footer.core_upgrade.rolled_back"), systemImage: "arrow.uturn.backward.circle.fill")
+                            .foregroundStyle(self.nativeWarning).help(message)
+                    case let .failed(message):
+                        Label(self.tr("ui.footer.core_upgrade.failed"), systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(self.nativeCritical).help(message)
+                    }
                 }
+                .font(.app(size: T.FontSize.caption, weight: .medium))
+                .lineLimit(1)
+                .frame(minHeight: 18)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .layoutPriority(1)
 
@@ -116,95 +144,27 @@ extension MenuBarRootView {
         .help(text)
     }
 
-    var footerCoreUpgradeControl: some View {
-        self.compactAsyncIconButton(
-            symbol: self.footerCoreUpgradeButtonSymbolName ?? "arrow.down.circle",
-            label: self.footerCoreUpgradeButtonTitle,
-            tint: self.footerCoreUpgradeButtonTint,
-            baseTint: self.nativeSecondaryLabel,
-            isLoading: self.appViewModel.isCoreUpgradeInFlight,
-            size: 18,
-            fontSize: T.FontSize.caption,
-            hierarchicalSymbol: true)
-        {
-            await self.appViewModel.installOrUpgradeCore()
+    private func footerCoreUpgradeControl(version: String) -> some View {
+        let title = self.tr("ui.footer.core_upgrade.help", version)
+        return Button {
+            Task { await self.appViewModel.installOrUpgradeCore() }
+        } label: {
+            Image(systemName: "arrow.down.circle.fill")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(.orange)
+                .frame(width: 18, height: 18)
+                .contentShape(Rectangle())
         }
-        .disabled(!self.isFooterCoreUpgradeEnabled)
-        .help(self.footerCoreUpgradeButtonHelp)
+        .buttonStyle(.plain)
+        .disabled(!self.appViewModel.canUpgradeCore)
+        .help(self.appViewModel.isRuntimeRunning ? title : self.tr("ui.footer.core_upgrade.help.disabled"))
+        .accessibilityLabel(title)
     }
 
-    var isFooterCoreUpgradeEnabled: Bool {
-        (self.appViewModel.needsMihomoCoreInstallation || self.appViewModel.isRuntimeRunning)
-            && !self.appViewModel.isCoreUpgradeInFlight && !self.appViewModel.isCoreActionProcessing
-            && !self.appViewModel.isCoreBootstrapInFlight
-    }
-
-    var footerCoreUpgradeButtonTitle: String {
-        switch self.appViewModel.coreUpgradeState {
-        case .idle:
-            tr(self.appViewModel.needsMihomoCoreInstallation ? "ui.action.install_core" : "ui.action.upgrade_core")
-        case .running:
-            tr("ui.footer.core_upgrade.running")
-        case .succeeded:
-            tr("ui.footer.core_upgrade.success")
-        case .alreadyLatest:
-            tr("ui.footer.core_upgrade.latest")
-        case .failed:
-            tr("ui.footer.core_upgrade.failed")
-        }
-    }
-
-    var footerCoreUpgradeButtonSymbolName: String? {
-        switch self.appViewModel.coreUpgradeState {
-        case .idle:
-            "arrow.down.circle"
-        case .running:
-            nil
-        case .succeeded:
-            "checkmark.circle.fill"
-        case .alreadyLatest:
-            "checkmark.circle"
-        case .failed:
-            "exclamationmark.triangle.fill"
-        }
-    }
-
-    var footerCoreUpgradeButtonTint: Color {
-        switch self.appViewModel.coreUpgradeState {
-        case .idle, .running:
-            self.nativeAccent.opacity(T.Opacity.solid)
-        case .succeeded, .alreadyLatest:
-            self.nativePositive.opacity(T.Opacity.solid)
-        case .failed:
-            self.nativeCritical.opacity(T.Opacity.solid)
-        }
-    }
-
-    var footerCoreUpgradeButtonHelp: String {
-        if self.appViewModel.needsMihomoCoreInstallation {
-            if case let .failed(message) = self.appViewModel.coreUpgradeState {
-                return tr("ui.core.install.failed", message)
-            }
-            return tr(self.appViewModel.isCoreUpgradeInFlight ? "ui.core.install.running" : "ui.action.install_core")
-        }
-        if !self.appViewModel.isRuntimeRunning {
-            return tr("ui.footer.core_upgrade.help.disabled")
-        }
-
-        switch self.appViewModel.coreUpgradeState {
-        case .idle:
-            return tr("ui.footer.core_upgrade.help")
-        case .running:
-            return tr("ui.footer.core_upgrade.help.running")
-        case .succeeded:
-            return tr("ui.footer.core_upgrade.help.success")
-        case let .alreadyLatest(version):
-            if let version, !version.isEmpty {
-                return tr("ui.footer.core_upgrade.help.latest_version", version)
-            }
-            return tr("ui.footer.core_upgrade.help.latest")
-        case let .failed(message):
-            return tr("ui.footer.core_upgrade.help.failed", message)
+    private func footerActivity(_ key: String) -> some View {
+        HStack(spacing: T.space4) {
+            ProgressView().controlSize(.mini)
+            Text(self.tr(key))
         }
     }
 
@@ -637,5 +597,31 @@ struct CompactAsyncIconButton: View {
         .buttonStyle(.borderless)
         .disabled(self.isLoading)
         .onHover { self.hovered = $0 }
+    }
+}
+
+private struct CoreDownloadView: View {
+    @ObservedObject var progress: CoreDownloadProgress
+    let version: String
+
+    var body: some View {
+        HStack(spacing: T.space4) {
+            if let percent = self.progress.percent {
+                Text("MIHOMO \(self.version)  \(percent)%")
+                    .monospacedDigit()
+            } else {
+                ProgressView().controlSize(.mini)
+                Text("MIHOMO \(self.version)")
+            }
+        }
+        .frame(minHeight: 18)
+        .overlay(alignment: .topLeading) {
+            if let percent = self.progress.percent {
+                GeometryReader { geometry in
+                    Capsule().fill(.orange)
+                        .frame(width: geometry.size.width * CGFloat(percent) / 100, height: 2)
+                }
+            }
+        }
     }
 }

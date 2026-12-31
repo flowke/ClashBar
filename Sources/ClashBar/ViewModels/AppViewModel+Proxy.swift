@@ -29,7 +29,7 @@ extension AppViewModel {
     }
 
     func toggleSystemProxy(_ enabled: Bool) async {
-        guard !self.isProxySyncing, !enabled || self.canEnableSystemProxy else { return }
+        guard !self.isSwitchingCoreBinary, !self.isProxySyncing, !enabled || self.canEnableSystemProxy else { return }
         isProxySyncing = true
         self.systemProxyEnableIntentInFlight = enabled
         self.clearSystemProxyOpenFailureHint()
@@ -134,6 +134,7 @@ extension AppViewModel {
     }
 
     func switchProxy(group: String, target: String) async {
+        guard !self.isSwitchingCoreBinary else { return }
         await runNoResponseAction(tr("log.action_name.switch_proxy", group, target)) {
             try await self.clientOrThrow().requestNoResponse(.switchProxy(name: group, target: target))
             await self.refreshProxyGroups()

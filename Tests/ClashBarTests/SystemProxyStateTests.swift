@@ -451,12 +451,12 @@ final class SystemProxyStateTests: XCTestCase {
                 case .sleep:
                     XCTAssertEqual(green, 0)
                     XCTAssertEqual(yellow, 0)
-                    XCTAssertGreaterThan(foreground, 50, "The outline must stay visible in either theme")
+                    XCTAssertGreaterThan(foreground, 50, "The sleeping cat must stay visible in either theme")
                 case .run, .tun:
                     XCTAssertGreaterThan(green, 100)
                     XCTAssertEqual(yellow, 0)
                     if expected == .run { runningIcon = data }
-                    else { XCTAssertNotEqual(data, runningIcon, "TUN must show a shield instead of the running icon") }
+                    else { XCTAssertNotEqual(data, runningIcon, "TUN must show the lightning bolt") }
                 case .warning:
                     XCTAssertGreaterThan(yellow, 50)
                     XCTAssertEqual(green, 0)

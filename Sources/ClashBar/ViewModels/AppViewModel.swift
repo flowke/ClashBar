@@ -242,6 +242,11 @@ final class AppViewModel: ObservableObject {
 
     @Published var coreActionState: CoreActionState = .idle
     @Published var isCoreBootstrapInFlight = false
+    @Published var latestCorePackage: CoreInstallationService.Package?
+    var nextCoreReleaseCheck = Date.distantPast
+    var coreReleaseCheckTask: Task<Void, Never>?
+    var coreUpgradeTask: Task<Void, Never>?
+    var coreDownloadProgress = CoreDownloadProgress()
     @Published var coreUpgradeState: CoreUpgradeState = .idle
     @Published var geoUpdateState: GeoUpdateState = .idle
     var providerRefreshStatus: ProviderRefreshStatus {
@@ -463,6 +468,7 @@ final class AppViewModel: ObservableObject {
     }
 
     var isSystemProxyToggleEnabled: Bool {
+        if self.isSwitchingCoreBinary { return false }
         if self.systemProxyStatus.needsAttention { return !self.isProxySyncing && self.canEnableSystemProxy }
         return !self.isProxySyncing && (self.isSystemProxyEnabled || self.canEnableSystemProxy)
     }
@@ -473,7 +479,7 @@ final class AppViewModel: ObservableObject {
     }
 
     var isCoreActionProcessing: Bool {
-        self.coreActionState != .idle
+        self.coreActionState != .idle || self.isCoreUpgradeInFlight
     }
 
     var primaryCoreActionLabel: String {
@@ -491,7 +497,7 @@ final class AppViewModel: ObservableObject {
     }
 
     var isPrimaryCoreActionEnabled: Bool {
-        !self.isCoreActionProcessing && !self.isCoreUpgradeInFlight && !self.isCoreBootstrapInFlight
+        !self.isCoreActionProcessing && !self.isCoreBootstrapInFlight
     }
 
     let processManager: any MihomoControlling

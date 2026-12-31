@@ -284,17 +284,19 @@
 "ui.footer.version" = "v%@";
 "ui.footer.version_update_help" = "查看 v%@ 版本说明";
 "ui.footer.version_update_accessibility" = "当前版本 v%@，可更新到 v%@。";
-"ui.footer.core_upgrade.running" = "更新中...";
-"ui.footer.core_upgrade.success" = "已更新";
-"ui.footer.core_upgrade.latest" = "已是最新";
-"ui.footer.core_upgrade.failed" = "更新失败";
-"ui.footer.core_upgrade.help" = "检查并更新 mihomo 内核";
-"ui.footer.core_upgrade.help.disabled" = "内核运行中才可更新";
-"ui.footer.core_upgrade.help.running" = "正在检查并更新 mihomo 内核";
-"ui.footer.core_upgrade.help.success" = "内核更新请求已完成";
-"ui.footer.core_upgrade.help.latest" = "当前已是最新版本";
-"ui.footer.core_upgrade.help.latest_version" = "当前已是最新版本 %@";
-"ui.footer.core_upgrade.help.failed" = "内核更新失败：%@";
+"ui.footer.core_upgrade.verifying" = "正在校验内核和配置…";
+"ui.footer.core_upgrade.switching" = "正在切换内核…";
+"ui.footer.core_upgrade.restoring" = "正在恢复代理连接…";
+"ui.footer.core_upgrade.rolling_back" = "正在恢复旧内核…";
+"ui.footer.core_upgrade.rolled_back" = "升级失败，已恢复旧内核";
+"ui.footer.core_upgrade.success" = "已就绪 · MIHOMO %@";
+"ui.footer.core_upgrade.failed" = "内核更新失败";
+"ui.footer.core_upgrade.help" = "升级至 Mihomo %@";
+"ui.footer.core_upgrade.help.disabled" = "启动内核后可升级";
+"ui.footer.core_upgrade.config_changed" = "生效配置已更改或不可用，请重新检查配置。";
+"ui.footer.core_upgrade.unhealthy" = "内核版本、运行状态或代理配置校验失败。";
+"ui.footer.core_upgrade.rollback_detail" = "旧内核已恢复。升级失败原因：%@";
+"ui.footer.core_upgrade.recovery_failed" = "升级失败：%@。恢复旧内核失败：%@";
 
 "ui.common.na" = "-";
 "ui.common.unknown" = "--";
@@ -425,9 +427,7 @@
 "log.config.remote.update_summary" = "订阅更新完成：成功 %d，失败 %d";
 "log.config.show_in_finder.failed" = "在访达中打开配置目录失败: %@";
 "log.core.show_in_finder.failed" = "在访达中打开内核目录失败: %@";
-"log.core_upgrade.updated" = "内核更新请求已完成";
-"log.core_upgrade.latest" = "内核已是最新版本";
-"log.core_upgrade.latest_version" = "内核已是最新版本（%@）";
+"log.core_upgrade.updated" = "已升级至 Mihomo %@";
 "log.core_upgrade.failed" = "内核更新失败: %@";
 
 "log.geo_update.updated" = "Geo 数据库更新成功";

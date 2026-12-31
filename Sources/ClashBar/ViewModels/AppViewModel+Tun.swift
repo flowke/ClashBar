@@ -14,7 +14,7 @@ enum TunModeError: LocalizedError {
 @MainActor
 extension AppViewModel {
     func toggleTunMode(_ enabled: Bool) async {
-        guard !isTunSyncing else { return }
+        guard !self.isCoreUpgradeInFlight, !isTunSyncing else { return }
         guard enabled != isTunEnabled else { return }
 
         isTunSyncing = true
@@ -60,7 +60,7 @@ extension AppViewModel {
     }
 
     func selectTunStack(_ stack: String) async {
-        guard !isTunSyncing else { return }
+        guard !self.isCoreUpgradeInFlight, !isTunSyncing else { return }
 
         if stack.caseInsensitiveCompare("mips") == .orderedSame, !self.isMipsStackSupported {
             let detail = tr("app.tun.mips_requires_upgrade", Self.mipsStackMinimumCoreVersion)

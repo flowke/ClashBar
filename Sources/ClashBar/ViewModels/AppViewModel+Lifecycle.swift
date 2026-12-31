@@ -20,7 +20,7 @@ extension AppViewModel {
     func startCore(trigger: StartTrigger = .manual) async {
         guard !self.isRemoteTarget else { return }
         guard !dashboardConfigBusy else { return }
-        guard !isCoreActionProcessing, !self.isCoreUpgradeInFlight, !self.isCoreBootstrapInFlight else { return }
+        guard !isCoreActionProcessing, !self.isCoreBootstrapInFlight else { return }
         self.refreshManagedCoreMetadata()
         guard self.isMihomoCoreAvailable else {
             self.statusText = "Stopped"
@@ -229,6 +229,8 @@ extension AppViewModel {
     }
 
     func quitApp() async {
+        self.cancelCoreDownload()
+        await self.coreUpgradeTask?.value
         self.prepareForTermination()
         self.isPanelPresented = false
         for window in NSApplication.shared.windows {
@@ -279,6 +281,9 @@ extension AppViewModel {
         self.proxyPortsAutoSaveTask = nil
         self.settingsFeedbackClearTask?.cancel()
         self.settingsFeedbackClearTask = nil
+        self.coreReleaseCheckTask?.cancel()
+        self.coreReleaseCheckTask = nil
+        self.cancelCoreDownload()
         self.coreUpgradeFeedbackClearTask?.cancel()
         self.coreUpgradeFeedbackClearTask = nil
         self.geoUpdateFeedbackClearTask?.cancel()

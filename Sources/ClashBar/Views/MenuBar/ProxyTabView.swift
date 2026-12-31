@@ -526,6 +526,7 @@ extension ProxyTabView {
                     content: { dismiss in
                         self.configMenuContent(dismiss: dismiss)
                     })
+                    .disabled(self.appViewModel.isCoreUpgradeInFlight)
                     .buttonStyle(.plain)
             }
 

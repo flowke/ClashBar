@@ -317,6 +317,7 @@ extension AppViewModel {
     }
 
     func reloadConfig() async {
+        guard !self.isCoreUpgradeInFlight else { return }
         cancelProxyPortRetry()
         await waitForProxyPortRetryToStop()
         let actionName = tr("log.action_name.reload_config")

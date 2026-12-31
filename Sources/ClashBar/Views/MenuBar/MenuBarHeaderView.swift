@@ -12,7 +12,7 @@ struct MenuBarHeaderView: TranslatingView {
     @State private var isCoreButtonHovered = false
 
     private var isCoreButtonDisabled: Bool {
-        self.appViewModel.isRemoteTarget || self.appViewModel.isCoreUpgradeInFlight || self.appViewModel.isCoreActionProcessing ||
+        self.appViewModel.isRemoteTarget || self.appViewModel.isCoreActionProcessing ||
             self.appViewModel.dashboardConfigBusy
     }
 
@@ -83,15 +83,15 @@ struct MenuBarHeaderView: TranslatingView {
                     }
                 } label: {
                     HStack(spacing: T.space2) {
-                        if self.appViewModel.isCoreActionProcessing || self.appViewModel.isCoreUpgradeInFlight {
+                        if self.appViewModel.coreActionState != .idle || self.appViewModel.coreUpgradeState == .installing {
                             ProgressView().controlSize(.mini)
                         } else {
                             Image(systemName: self.appViewModel.needsMihomoCoreInstallation ? "arrow.down.circle" :
                                 (self.appViewModel.isRuntimeRunning ? "stop.circle" : "play.circle"))
                                 .foregroundStyle(self.appViewModel.isRuntimeRunning || self.appViewModel.needsMihomoCoreInstallation ? nativeWarning : nativePositive)
                         }
-                        Text(self.tr(self.appViewModel.isCoreUpgradeInFlight
-                            ? (self.appViewModel.needsMihomoCoreInstallation ? "ui.core.install.running" : "ui.footer.core_upgrade.running") :
+                        Text(self.tr(self.appViewModel.coreUpgradeState == .installing
+                            ? "ui.core.install.running" :
                             self.appViewModel.needsMihomoCoreInstallation ? "ui.action.install_core" :
                             (self.appViewModel.isRuntimeRunning ? "ui.action.stop_core" : "ui.action.start_core")))
                             .font(.app(size: T.FontSize.caption, weight: .semibold))
@@ -226,7 +226,7 @@ struct MenuBarHeaderView: TranslatingView {
                     self.showRemoteMachineManager = true
                 }
             })
-            .disabled(self.isSwitchingMachine)
+            .disabled(self.isSwitchingMachine || self.appViewModel.isCoreUpgradeInFlight)
             .help(self.headerConnectionHelpText)
             .accessibilityLabel(self.headerConnectionAccessibilityLabel)
     }

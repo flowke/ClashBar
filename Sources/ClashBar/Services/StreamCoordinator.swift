@@ -29,7 +29,7 @@ final class StreamCoordinator {
     func start(
         key: String,
         makeWebSocket: @escaping () throws -> URLSessionWebSocketTask,
-        onPayload: @escaping (Data) -> Void,
+        onPayload: @escaping @MainActor (Data) async -> Void,
         normalizePayload: @escaping (URLSessionWebSocketTask.Message) -> Data?)
     {
         self.cancel(key: key, resetReconnectState: false)
@@ -63,11 +63,17 @@ final class StreamCoordinator {
 
     func cancel(key: String, resetReconnectState: Bool = true) {
         self.streamReceiveTasks[key]?.cancel()
-        self.streamWebSocketTasks[key]?.cancel(with: .goingAway, reason: nil)
         self.streamReceiveTasks[key] = nil
-        self.streamWebSocketTasks[key] = nil
+        self.closeSocket(key: key)
         if resetReconnectState {
             self.clearReconnectState(for: key)
+        }
+    }
+
+    private func closeSocket(key: String) {
+        guard let socket = self.streamWebSocketTasks.removeValue(forKey: key) else { return }
+        DispatchQueue.global(qos: .utility).async {
+            socket.cancel(with: .goingAway, reason: nil)
         }
     }
 
@@ -87,7 +93,7 @@ final class StreamCoordinator {
 
     private func receiveLoop(
         key: String,
-        onPayload: @escaping (Data) -> Void,
+        onPayload: @escaping @MainActor (Data) async -> Void,
         normalizePayload: @escaping (URLSessionWebSocketTask.Message) -> Data?,
         restart: @escaping () -> Void) async
     {
@@ -106,8 +112,7 @@ final class StreamCoordinator {
                 if self.shouldLogDisconnect(key: key, message: errorMessage) {
                     self.onDisconnect(key, errorMessage)
                 }
-                self.streamWebSocketTasks[key]?.cancel(with: .goingAway, reason: nil)
-                self.streamWebSocketTasks[key] = nil
+                self.closeSocket(key: key)
 
                 while !Task.isCancelled {
                     let delay = self.shouldReconnect()
@@ -129,9 +134,10 @@ final class StreamCoordinator {
                 return
             }
 
+            guard !Task.isCancelled, self.streamWebSocketTasks[key] === ws else { return }
             guard let payload = normalizePayload(message) else { continue }
             self.markPayloadReceived(for: key)
-            onPayload(payload)
+            await onPayload(payload)
         }
     }
 

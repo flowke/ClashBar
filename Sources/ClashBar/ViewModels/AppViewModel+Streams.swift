@@ -62,7 +62,7 @@ extension AppViewModel {
         kind: StreamKind,
         preserveReconnectState: Bool = false,
         makeWebSocket: @escaping (MihomoAPIService) throws -> URLSessionWebSocketTask,
-        onPayload: @escaping (Data) -> Void)
+        onPayload: @escaping @MainActor (Data) async -> Void)
     {
         switch kind {
         case .traffic: self.dashboardTrafficAvailable = false
@@ -266,7 +266,12 @@ extension AppViewModel {
         }
     }
 
-    func startDecodableStream<Payload: Decodable>(
+    @concurrent
+    private static func decodeStreamPayload<Payload: Decodable & Sendable>(_ data: Data) async -> Payload? {
+        try? JSONDecoder().decode(Payload.self, from: data)
+    }
+
+    func startDecodableStream<Payload: Decodable & Sendable>(
         kind: StreamKind,
         makeWebSocket: @escaping (MihomoAPIService) throws -> URLSessionWebSocketTask,
         onDecoded: @escaping (Payload) -> Void)
@@ -274,12 +279,8 @@ extension AppViewModel {
         self.startStream(
             kind: kind,
             makeWebSocket: makeWebSocket,
-            onPayload: { [weak self] payload in
-                guard let self else { return }
-                guard let decoded = try? self.streamJSONDecoder.decode(Payload.self, from: payload)
-                else {
-                    return
-                }
+            onPayload: { payload in
+                guard let decoded: Payload = await Self.decodeStreamPayload(payload), !Task.isCancelled else { return }
                 onDecoded(decoded)
             })
     }

@@ -3,14 +3,15 @@ import Foundation
 @MainActor
 extension AppViewModel {
     func switchToMachineTarget(_ target: MachineTarget) async {
-        guard !dashboardConfigBusy else { return }
+        guard !dashboardConfigBusy, !self.isCoreUpgradeInFlight else { return }
         if case let .remote(machine) = target {
             let status = await self.remoteMachineStore.refreshConnectivity(for: machine)
-            guard status.isConnected, !dashboardConfigBusy else { return }
+            guard status.isConnected, !dashboardConfigBusy, !self.isCoreUpgradeInFlight else { return }
         }
 
         self.cancelCoreBootstrap()
         self.remoteMachineStore.selectTarget(target)
+        self.version = "-"
 
         self.cancelPolling()
         self.resetTrafficPresentation()
@@ -23,6 +24,7 @@ extension AppViewModel {
         switch target {
         case .local:
             self.refreshManagedCoreMetadata()
+            self.checkForCoreUpdateIfNeeded()
             self.appendLog(level: "info", message: self.tr("log.remote.switched_to_local"))
             if let configPath = await self.resolveSelectedConfigPath() {
                 self.applyExternalControllerFromSelectedConfigFile(configPath: configPath)

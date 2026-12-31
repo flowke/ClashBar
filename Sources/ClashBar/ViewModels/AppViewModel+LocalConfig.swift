@@ -34,7 +34,7 @@ extension AppViewModel {
     }
 
     func selectConfig() async {
-        guard !dashboardConfigBusy else { return }
+        guard !dashboardConfigBusy, !self.isCoreUpgradeInFlight else { return }
         let previousSelectedURL = configService.selectedConfig
         let previousSelectedPath = configService.selectedConfig?.path
         guard configService.chooseConfigDirectory() != nil else { return }
@@ -70,7 +70,7 @@ extension AppViewModel {
     }
 
     func selectConfigFile(named fileName: String, startIfStopped: Bool = false) async {
-        guard !dashboardConfigBusy else { return }
+        guard !dashboardConfigBusy, !self.isCoreUpgradeInFlight else { return }
         if (try? effectiveConfigTransaction.currentRecord()) != nil {
             let changes = (try? effectiveConfigTransaction.currentRecord())?.changes ?? []
             if startIfStopped {
@@ -99,7 +99,7 @@ extension AppViewModel {
             let validationFailure = await self.configValidationFailureDetails(configPath: matched.path)
             let currentCanonicalPath = self.configService.selectedConfig?.standardizedFileURL
                 .resolvingSymlinksInPath().path
-            guard currentCanonicalPath == previousCanonicalPath else { return }
+            guard !self.isCoreUpgradeInFlight, currentCanonicalPath == previousCanonicalPath else { return }
             if let validationFailure {
                 self.handleConfigValidationFailure(configPath: matched.path, details: validationFailure)
                 if let previousSelectedURL {

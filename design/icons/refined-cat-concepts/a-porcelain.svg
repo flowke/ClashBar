@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="1024" height="1024">
+  <title>ClashBar · 瓷白</title>
+  <defs>
+    <linearGradient id="surface" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#FBFCFE"/>
+      <stop offset="1" stop-color="#E2E8F1"/>
+    </linearGradient>
+  </defs>
+  <path d="M44 8h40c25 0 36 11 36 36v40c0 25-11 36-36 36H44C19 120 8 109 8 84V44C8 19 19 8 44 8Z" fill="url(#surface)" stroke="#B4C5DD" stroke-width="0.75"/>
+  <path fill="#263B5D" fill-rule="evenodd" d="M32 60l2-23a5 5 0 0 1 8-4l13 10a35 35 0 0 1 18 0l13-10a5 5 0 0 1 8 4l2 23c4 6 5 11 5 17 0 14-12 23-37 23s-37-9-37-23c0-6 1-11 5-17Zm23 12a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Zm27 0a4.5 4.5 0 1 0-9 0 4.5 4.5 0 0 0 9 0Z"/>
+</svg>

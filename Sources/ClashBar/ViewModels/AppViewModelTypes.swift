@@ -33,9 +33,14 @@ enum CoreActionState {
 
 enum CoreUpgradeState: Equatable {
     case idle
-    case running
+    case installing
+    case downloading(version: String)
+    case verifying
+    case switching
+    case restoring
+    case rollingBack
     case succeeded
-    case alreadyLatest(version: String?)
+    case rolledBack(message: String)
     case failed(message: String)
 }
 

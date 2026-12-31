@@ -102,6 +102,7 @@
 		A223D864798341165668B511 /* DeviceIPv4AddressResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6874CF2D7E99509CE64BFEEF /* DeviceIPv4AddressResolver.swift */; };
 		A4646A6DB10221A6007516AD /* ProxyProvidersAndGroupsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09D39F5DA30559DE1C57A05A /* ProxyProvidersAndGroupsView.swift */; };
 		A502F656A3E87FE5D94F8B3B /* CoreService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9610663EEE5F21E98E262DFB /* CoreService.swift */; };
+		8BD437FD217048A3B45DB7FB /* CoreUpgradeService.swift in Sources */ = {isa = PBXBuildFile; fileRef = B293B78EA39D4154BAAB3AC1 /* CoreUpgradeService.swift */; };
 		A56C636B3438406EC6FDEE31 /* SystemTabView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0B9326E9E70F97A0B40A4F5 /* SystemTabView.swift */; };
 		A8A5AE81401E93FE77CFDC84 /* ProxyStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29AC2B88BE4ACE72651E5BE7 /* ProxyStore.swift */; };
 		A9C42051C220B462209185C0 /* MihomoAPIService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9C4A603AB810298843561A57 /* MihomoAPIService.swift */; };
@@ -246,6 +247,7 @@
 		8EEA6489DA7C1036F0B3150C /* CoreWLAN.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = CoreWLAN.framework; path = ../../../../../System/Library/Frameworks/CoreWLAN.framework; sourceTree = "<group>"; };
 		93B525E2D089C89E5689958B /* AppViewModel+Lifecycle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = "AppViewModel+Lifecycle.swift"; path = "Sources/ClashBar/ViewModels/AppViewModel+Lifecycle.swift"; sourceTree = "<group>"; };
 		9610663EEE5F21E98E262DFB /* CoreService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoreService.swift; path = Sources/ClashBar/Services/CoreService.swift; sourceTree = "<group>"; };
+		B293B78EA39D4154BAAB3AC1 /* CoreUpgradeService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = CoreUpgradeService.swift; path = Sources/ClashBar/Services/CoreUpgradeService.swift; sourceTree = "<group>"; };
 		9BD1C7E0E214A4259D383A0B /* ConnectionsViewModel.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ConnectionsViewModel.swift; path = Sources/ClashBar/ViewModels/ConnectionsViewModel.swift; sourceTree = "<group>"; };
 		9C0F1EA864A19BCC6A8867D7 /* AppDelegate.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = AppDelegate.swift; path = Sources/ClashBar/App/AppDelegate.swift; sourceTree = "<group>"; };
 		9C4A603AB810298843561A57 /* MihomoAPIService.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = MihomoAPIService.swift; path = Sources/ClashBar/Services/MihomoAPIService.swift; sourceTree = "<group>"; };
@@ -469,6 +471,7 @@
 				B00000000000000000000016,
 				B00000000000000000000017,
 				9610663EEE5F21E98E262DFB /* CoreService.swift */,
+				B293B78EA39D4154BAAB3AC1 /* CoreUpgradeService.swift */,
 				BE7F8C9A2EFF3CD1D848E305 /* LaunchAtLoginService.swift */,
 				9C4A603AB810298843561A57 /* MihomoAPIService.swift */,
 				A1A7D804595AE7A6FF19DA75 /* NetworkMonitorService.swift */,
@@ -757,6 +760,7 @@
 				800F97D36B4BF06602971156 /* ConfigDirectoryMonitor.swift in Sources */,
 				46491C23A7B7516A74FC9970 /* ConfigService.swift in Sources */,
 				A502F656A3E87FE5D94F8B3B /* CoreService.swift in Sources */,
+				8BD437FD217048A3B45DB7FB /* CoreUpgradeService.swift in Sources */,
 				72E303A491DEA045A2180BD0 /* LaunchAtLoginService.swift in Sources */,
 				A9C42051C220B462209185C0 /* MihomoAPIService.swift in Sources */,
 				58E83FA499BDC5D2BC398B05 /* NetworkMonitorService.swift in Sources */,
