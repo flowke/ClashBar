@@ -68,7 +68,7 @@ struct AttachedPopoverMenu<Label: View, Content: View>: View {
                 } else {
                     self.popoverOpenTask?.cancel()
                     self.popoverOpenTask = Task { @MainActor in
-                        try? await Task.sleep(nanoseconds: 150_000_000)
+                        try? await Task.sleep(for: .milliseconds(80))
                         if !Task.isCancelled, self.isAnchorHovered, !self.suppressAutoOpen {
                             self.requestOpen()
                         }
@@ -374,8 +374,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             popoverRequested: self.$popoverRequested,
             suppressAutoOpen: self.$suppressAutoOpen,
             isPinned: self.isPinned,
-            onVisibilityChanged: self.onVisibilityChanged,
-            content: self.content)
+            onVisibilityChanged: self.onVisibilityChanged)
     }
 
     func makeNSView(context: Context) -> NSView {
@@ -391,8 +390,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         context.coordinator.maxWidth = self.maxWidth
         context.coordinator.maxHeight = self.maxHeight
         context.coordinator.onVisibilityChanged = self.onVisibilityChanged
-        context.coordinator.hostingController.rootView = self.content
-        context.coordinator.sync(anchorView: nsView)
+        context.coordinator.sync(anchorView: nsView, content: self.content)
     }
 
     static func dismantleNSView(_ nsView: NSView, coordinator: Coordinator) {
@@ -410,12 +408,15 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         var maxHeight: CGFloat?
         var onVisibilityChanged: ((Bool) -> Void)?
 
-        let panel: SideAttachedMenuPanel
-        let hostingController: NSHostingController<Content>
+        private var hostingController: NSHostingController<Content>?
+        private lazy var panel = SideAttachedMenuPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 240, height: 160),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: true)
 
         private weak var anchorView: NSView?
         private weak var hostWindow: NSWindow?
-        private var panelTrackingArea: NSTrackingArea?
         private var panelHovering = false
         private var isSuspendedForOverride = false
         private var lockedPanelWidth: CGFloat?
@@ -428,7 +429,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         private var reportedVisible = false
 
         var isPopoverVisible: Bool {
-            self.panel.isVisible
+            self.hostingController != nil && self.panel.isVisible
         }
 
         init(
@@ -436,23 +437,19 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             popoverRequested: Binding<Bool>,
             suppressAutoOpen: Binding<Bool>,
             isPinned: Bool,
-            onVisibilityChanged: ((Bool) -> Void)?,
-            content: Content)
+            onVisibilityChanged: ((Bool) -> Void)?)
         {
             self.anchorHovered = anchorHovered
             self.popoverRequested = popoverRequested
             self.suppressAutoOpen = suppressAutoOpen
             self.isPinned = isPinned
             self.onVisibilityChanged = onVisibilityChanged
-            self.hostingController = NSHostingController(rootView: content)
-            self.panel = SideAttachedMenuPanel(
-                contentRect: NSRect(x: 0, y: 0, width: 240, height: 160),
-                styleMask: [.borderless, .nonactivatingPanel],
-                backing: .buffered,
-                defer: true)
+        }
 
-            super.init()
-
+        // Keep the anchor attached, but only allocate a panel on its first presentation.
+        private func preparePanel(content: Content) {
+            let host = NSHostingController(rootView: content)
+            self.hostingController = host
             self.panel.isReleasedWhenClosed = false
             self.panel.isOpaque = false
             self.panel.backgroundColor = .clear
@@ -460,22 +457,28 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             self.panel.hidesOnDeactivate = true
             self.panel.level = .statusBar
             self.panel.collectionBehavior = [.transient, .moveToActiveSpace, .ignoresCycle]
-            self.panel.contentViewController = self.hostingController
+            self.panel.contentViewController = host
             self.panel.acceptsMouseMovedEvents = true
 
-            self.installTrackingAreaIfNeeded()
+            let options: NSTrackingArea.Options = [.activeAlways, .mouseEnteredAndExited, .inVisibleRect]
+            host.view.addTrackingArea(NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil))
         }
 
-        func sync(anchorView: NSView) {
+        func sync(anchorView: NSView, content: Content) {
+            let shouldShow = self.popoverRequested.wrappedValue && !self.suppressAutoOpen.wrappedValue
+            if let hostingController {
+                hostingController.rootView = content
+            } else {
+                guard shouldShow else { return }
+                self.preparePanel(content: content)
+            }
             self.anchorView = anchorView
             self.hostWindow = anchorView.window
-            self.installTrackingAreaIfNeeded()
 
             if !self.isPinned {
                 self.isSuspendedForOverride = false
             }
 
-            let shouldShow = self.popoverRequested.wrappedValue && !self.suppressAutoOpen.wrappedValue
             if shouldShow {
                 guard !self.isSuspendedForOverride else { return }
                 self.cancelPendingClose()
@@ -491,15 +494,12 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         private func showOrUpdate() {
-            guard
-                let anchorView,
-                let hostWindow
-            else { return }
-
-            self.panel.appearance = hostWindow.effectiveAppearance
-            self.hostingController.view.appearance = hostWindow.effectiveAppearance
-
-            let fitting = self.hostingController.view.fittingSize
+            guard let anchorView, let hostWindow, let hostingController else { return }
+            if self.panel.appearance !== hostWindow.effectiveAppearance {
+                self.panel.appearance = hostWindow.effectiveAppearance
+                hostingController.view.appearance = hostWindow.effectiveAppearance
+            }
+            let fitting = hostingController.view.fittingSize
             guard let anchorContext = PanelAnchorContext.resolve(for: anchorView) else { return }
             guard let placement = anchorContext.sideAttachedPlacement(
                 contentSize: fitting,
@@ -518,19 +518,24 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
                 self.attachmentSide = attachmentSide
             }
 
-            self.panel.setFrame(placement.frame, display: true)
+            let needsLayout = self.panel.frame != placement.frame
+            if needsLayout {
+                self.panel.setFrame(placement.frame, display: true)
+            }
             guard self.ensureExclusiveVisibility() else {
                 self.closeNow()
                 return
             }
 
+            if needsLayout || !self.panel.isVisible {
+                ScrollIndicatorPolicy.suppressRecursively(in: self.panel.contentView)
+            }
             if !self.panel.isVisible {
                 self.panel.orderFront(nil)
             }
             if self.lockedPanelWidth == nil {
                 self.lockedPanelWidth = placement.frame.width
             }
-            ScrollIndicatorPolicy.suppressRecursively(in: self.panel.contentView)
             self.reportVisibility(true)
             self.startLocalMouseMonitorIfNeeded()
         }
@@ -562,6 +567,7 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
         }
 
         func closeNow(restorePinned: Bool = true) {
+            guard self.hostingController != nil else { return }
             self.cancelPendingClose()
             self.stopLocalMouseMonitor()
             self.lockedPanelWidth = nil
@@ -707,17 +713,6 @@ private struct SideAttachedPopoverHost<Content: View>: NSViewRepresentable {
             }
 
             return (triggerRect, panelRect, bridgeRect)
-        }
-
-        private func installTrackingAreaIfNeeded() {
-            let view = self.hostingController.view
-            if let panelTrackingArea {
-                view.removeTrackingArea(panelTrackingArea)
-            }
-            let options: NSTrackingArea.Options = [.activeAlways, .mouseEnteredAndExited, .inVisibleRect]
-            let tracking = NSTrackingArea(rect: .zero, options: options, owner: self, userInfo: nil)
-            view.addTrackingArea(tracking)
-            panelTrackingArea = tracking
         }
 
         @objc(mouseEntered:)

@@ -218,6 +218,7 @@ extension AppViewModel {
     func refreshProvidersAndRules() async {
         await runRefresh {
             let client = try self.clientOrThrow()
+            let generation = self.runtimeRefreshGeneration
             async let proxyProvidersTask: ProviderSummary = client.request(.proxyProviders)
             async let ruleProvidersTask: ProviderSummary = client.request(.ruleProviders)
             async let rulesTask: RulesSummary = client.request(.rules)
@@ -227,30 +228,36 @@ extension AppViewModel {
                 ruleProvidersTask,
                 rulesTask)
 
-            let filteredProxyProviders = proxyProviders.providers.filter { key, detail in
-                self.shouldIncludeProxyProvider(named: key, detail: detail)
+            try Task.checkCancellation()
+            guard client === self.apiClient, generation == self.runtimeRefreshGeneration else {
+                throw CancellationError()
             }
-
-            let previousProxyProviders = self.proxyProvidersDetail
-            var nextProxyProviders: [String: ProviderDetail] = [:]
-            nextProxyProviders.reserveCapacity(filteredProxyProviders.count)
-            for (name, detail) in filteredProxyProviders {
-                nextProxyProviders[name] = self.mergedProviderDetailPreservingNodes(
-                    previous: previousProxyProviders[name],
-                    incoming: detail)
-            }
-
-            self.proxyProvidersDetail = nextProxyProviders
+            self.applyProxyProviders(proxyProviders.providers)
             self.ruleProviders = ruleProviders.providers
             self.ruleItems = rules.rules
-
-            self.providerProxyCount = filteredProxyProviders.count
             self.providerRuleCount = ruleProviders.providers.count
             self.rulesCount = rules.totalCount
-
-            let currentNames = Set(filteredProxyProviders.keys)
-            self.providerUpdating = self.providerUpdating.intersection(currentNames)
         }
+    }
+
+    func applyProxyProviders(_ providers: [String: ProviderDetail]) {
+        let filteredProxyProviders = providers.filter { key, detail in
+            self.shouldIncludeProxyProvider(named: key, detail: detail)
+        }
+
+        let previousProxyProviders = self.proxyProvidersDetail
+        var nextProxyProviders: [String: ProviderDetail] = [:]
+        nextProxyProviders.reserveCapacity(filteredProxyProviders.count)
+        for (name, detail) in filteredProxyProviders {
+            nextProxyProviders[name] = self.mergedProviderDetailPreservingNodes(
+                previous: previousProxyProviders[name],
+                incoming: detail)
+        }
+
+        self.proxyProvidersDetail = nextProxyProviders
+        self.providerProxyCount = filteredProxyProviders.count
+        let currentNames = Set(filteredProxyProviders.keys)
+        self.providerUpdating = self.providerUpdating.intersection(currentNames)
     }
 
     private func updateProvidersSequential(

@@ -137,7 +137,6 @@ struct ConnectionsTabView: TranslatingView {
 
     func connectionRow(_ conn: ConnectionSummary) -> some View {
         let visual = self.connectionVisual(for: conn)
-        let hovered = self.viewModel.hoveredConnectionID == conn.id
         let hostText = conn.metadata?.host.trimmedNonEmpty
             ?? conn.metadata?.destinationIP.trimmedNonEmpty
             ?? self.tr("ui.common.na")
@@ -151,29 +150,29 @@ struct ConnectionsTabView: TranslatingView {
             ?? parsedRule?.payload.trimmedNonEmpty
             ?? "--"
 
-        return HStack(alignment: .center, spacing: T.space6) {
-            Image(systemName: visual.symbol)
-                .font(.app(size: T.FontSize.body, weight: .semibold))
-                .foregroundStyle(visual.color)
-                .frame(
-                    width: T.rowLeadingIcon,
-                    height: T.rowLeadingIcon,
-                    alignment: .center)
+        return MenuHover { hovered in
+            HStack(alignment: .center, spacing: T.space6) {
+                Image(systemName: visual.symbol)
+                    .font(.app(size: T.FontSize.body, weight: .semibold))
+                    .foregroundStyle(visual.color)
+                    .frame(
+                        width: T.rowLeadingIcon,
+                        height: T.rowLeadingIcon,
+                        alignment: .center)
 
-            VStack(alignment: .leading, spacing: T.space2) {
-                self.connectionRowTopLine(host: hostText, ruleType: ruleTypeText, rulePayload: rulePayloadText)
-                self.connectionRowMetrics(time: timeText, network: networkType, up: upText, down: downText)
-                self.connectionsChainsLine(parts: self.connectionChainsParts(conn.chains))
+                VStack(alignment: .leading, spacing: T.space2) {
+                    self.connectionRowTopLine(host: hostText, ruleType: ruleTypeText, rulePayload: rulePayloadText)
+                    self.connectionRowMetrics(time: timeText, network: networkType, up: upText, down: downText)
+                    self.connectionsChainsLine(parts: self.connectionChainsParts(conn.chains))
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+
+                self.connectionRowCloseButton(id: conn.id, hovered: hovered)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-
-            self.connectionRowCloseButton(id: conn.id, hovered: hovered)
+            .padding(.horizontal, T.space4)
+            .padding(.vertical, T.space2)
+            .background(nativeHoverRowBackground(hovered))
         }
-        .padding(.horizontal, T.space4)
-        .padding(.vertical, T.space2)
-        .background(nativeHoverRowBackground(hovered))
-        .onHover { self.viewModel.hoveredConnectionID = self.nextHovered(
-            current: self.viewModel.hoveredConnectionID, target: conn.id, isHovering: $0) }
         .contextMenu { self.connectionRowContextMenu(conn) }
     }
 

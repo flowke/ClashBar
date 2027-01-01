@@ -81,7 +81,7 @@ extension AppViewModel {
         }
 
         if self.apiStatus == .healthy || self.apiStatus == .degraded {
-            self.startPolling()
+            self.startPolling(refreshImmediately: false)
         }
     }
 }

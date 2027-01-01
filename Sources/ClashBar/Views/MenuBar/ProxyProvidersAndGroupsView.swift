@@ -57,7 +57,6 @@ extension ProxyTabView {
         }()
         let rowHorizontalPadding = T.space4
         let isUpdating = proxyStore.providerUpdating.contains(name)
-        let hovered = hoveredProviderName == name
         let updateTimeWidth: CGFloat = 44
 
         let hasSubscription = detail?.subscriptionInfo != nil
@@ -149,11 +148,7 @@ extension ProxyTabView {
         }
         .padding(.horizontal, rowHorizontalPadding)
         .padding(.vertical, T.space6)
-        .background(nativeHoverRowBackground(hovered))
-        .onHover { hoveredProviderName = self.nextHovered(
-            current: hoveredProviderName,
-            target: name,
-            isHovering: $0) }
+        .menuRowHover()
     }
 
     enum ProviderAction {
@@ -313,10 +308,7 @@ extension ProxyTabView {
             node: currentNode,
             fallbackToGroupHistory: true)
         let delayValue = delaySamples.last
-        let delayText = appViewModel.delayText(
-            group: group.name,
-            node: currentNode,
-            fallbackToGroupHistory: true)
+        let delayText = appViewModel.delayText(for: delayValue)
         let nodeCount = group.all.count
         let iconURL = self.proxyGroupIconURL(group)
         let hasLeadingIcon = iconURL != nil
@@ -402,16 +394,13 @@ extension ProxyTabView {
                 .help(tr("ui.action.test_latency"))
             }
 
-            let nodes = sortGroupNodesByLatency
-                ? self.sortedGroupNodes(group)
-                : self.defaultGroupNodes(group)
-            FrozenPopoverNodesList(nodes: nodes, emptyText: tr("ui.common.na")) { node in
+            FrozenPopoverNodesList(nodes: self.groupNodes(group), emptyText: tr("ui.common.na")) { node in
                 let nodeSamples = appViewModel.delaySamples(group: group.name, node: node)
                 let nodeDelay = nodeSamples.last
                 ProxyGroupPopoverNodeItem(
                     title: node,
                     typeText: proxyStore.proxyNodeTypes[node].trimmedNonEmpty,
-                    delayText: appViewModel.delayText(group: group.name, node: node),
+                    delayText: appViewModel.delayText(for: nodeDelay),
                     delaySamples: nodeSamples,
                     delayColor: latencyColor(nodeDelay),
                     isTesting: appViewModel.isProxyLatencyTesting(group: group.name, node: node),
@@ -584,46 +573,48 @@ extension ProxyTabView {
         return ordered
     }
 
-    func sortedGroupNodes(_ group: ProxyGroup) -> [String] {
-        self.sortedNodes(names: group.all, latencyForNode: { appViewModel.delayValue(group: group.name, node: $0) })
-    }
+    private func groupNodes(_ group: ProxyGroup) -> [String] {
+        let names = self.orderedUniqueNames(group.all)
+        let hideUnavailable = self.appViewModel.hideUnavailableProxyNodes
+        guard self.sortGroupNodesByLatency || hideUnavailable else { return names }
 
-    func defaultGroupNodes(_ group: ProxyGroup) -> [String] {
-        let unique = self.orderedUniqueNames(group.all)
-        guard appViewModel.hideUnavailableProxyNodes else { return unique }
-        return unique.filter { self.isProxyNodeAvailable(appViewModel.delayValue(group: group.name, node: $0)) }
-    }
-
-    private func sortedNodes(names: [String], latencyForNode: (String) -> Int?) -> [String] {
-        let unique = self.orderedUniqueNames(names)
-        let sorted = unique.sorted { lhs, rhs in
-            let cmp = self.compareLatency(lhs: latencyForNode(lhs), rhs: latencyForNode(rhs), ascending: true)
-            if cmp != .orderedSame {
-                return cmp == .orderedAscending
-            }
-            return lhs.localizedStandardCompare(rhs) == .orderedAscending
+        var nodes = names.compactMap { name -> (name: String, delay: Int?)? in
+            let delay = self.appViewModel.resolvedDelayHistory(for: name).last?.delay
+            if hideUnavailable, !self.isProxyNodeAvailable(delay) { return nil }
+            return (name, delay)
         }
-        guard appViewModel.hideUnavailableProxyNodes else { return sorted }
-        return sorted.filter { self.isProxyNodeAvailable(latencyForNode($0)) }
+        if self.sortGroupNodesByLatency {
+            nodes.sort { lhs, rhs in
+                let order = self.compareLatency(lhs: lhs.delay, rhs: rhs.delay, ascending: true)
+                if order != .orderedSame { return order == .orderedAscending }
+                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
+            }
+        }
+        return nodes.map(\.name)
     }
 }
 
+// StateObject evaluates its initializer once per presentation. Keep the order stable
+// during measurements, while visible rows continue reading live node data.
+private final class FrozenNodeOrder: ObservableObject {
+    let names: [String]
+
+    init(_ names: [String]) { self.names = names }
+}
+
 private struct FrozenPopoverNodesList<Row: View>: View {
-    let nodes: [String]
     let emptyText: String
     let row: (String) -> Row
+    @StateObject private var order: FrozenNodeOrder
 
-    @State private var frozenNodes: [String]
-
-    init(nodes: [String], emptyText: String, @ViewBuilder row: @escaping (String) -> Row) {
-        self.nodes = nodes
+    init(nodes: @autoclosure @escaping () -> [String], emptyText: String, @ViewBuilder row: @escaping (String) -> Row) {
         self.emptyText = emptyText
         self.row = row
-        self._frozenNodes = State(initialValue: nodes)
+        self._order = StateObject(wrappedValue: FrozenNodeOrder(nodes()))
     }
 
     var body: some View {
-        if self.frozenNodes.isEmpty {
+        if self.order.names.isEmpty {
             Text(self.emptyText)
                 .font(.app(size: T.FontSize.caption, weight: .regular))
                 .foregroundStyle(self.nativeSecondaryLabel)
@@ -631,11 +622,12 @@ private struct FrozenPopoverNodesList<Row: View>: View {
                 .padding(.horizontal, T.space6)
                 .padding(.vertical, T.space4)
         } else {
-            VStack(spacing: 0) {
-                ForEach(self.frozenNodes, id: \.self) { node in
+            LazyVStack(spacing: 0) {
+                ForEach(self.order.names, id: \.self) { node in
                     self.row(node)
                 }
             }
+            .frame(height: CGFloat(self.order.names.count) * (T.proxyNodeRowHeight + 2 * T.space1))
         }
     }
 }

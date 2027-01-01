@@ -112,7 +112,6 @@ extension MenuBarRootView {
     var modeActionButtons: some View {
         return HStack(spacing: T.space4) {
             self.modeActionButton(
-                id: "dashboard",
                 symbol: nil,
                 title: self.tr("ui.action.open_dashboard"),
                 tint: nativeInfo)
@@ -122,7 +121,6 @@ extension MenuBarRootView {
 
             if self.appViewModel.isRemoteTarget {
                 self.modeActionButton(
-                    id: "webui",
                     symbol: "globe.americas.fill",
                     title: self.tr("ui.action.open_webui"),
                     tint: nativeInfo,
@@ -134,7 +132,6 @@ extension MenuBarRootView {
                 ForEach(WebUIKind.allCases) { kind in
                     let available = self.appViewModel.isWebUIAvailable(kind)
                     self.modeActionButton(
-                        id: "webui-\(kind.id)",
                         symbol: nil,
                         title: self.tr(kind.titleKey),
                         tint: nativeInfo,
@@ -153,7 +150,6 @@ extension MenuBarRootView {
     }
 
     func modeActionButton(
-        id: String,
         symbol: String?,
         title: String,
         tint: Color,
@@ -163,54 +159,51 @@ extension MenuBarRootView {
         isLoading: Bool = false,
         action: @escaping () async -> Void) -> some View
     {
-        let hovered = self.hoveredModeAction == id
         let disabled = isDisabled || isUnavailable || isLoading
 
-        return Button {
-            Task { await action() }
-        } label: {
-            HStack(spacing: T.space2) {
-                if isLoading {
-                    ProgressView()
-                        .controlSize(.mini)
-                        .tint(tint)
-                } else if let symbol {
-                    Image(systemName: symbol)
-                        .font(.app(size: T.FontSize.caption, weight: .semibold))
-                        .foregroundStyle(isUnavailable ? tint.opacity(0.78) : disabled ? nativeTertiaryLabel : tint)
-                }
+        return MenuHover { hovered in
+            Button {
+                Task { await action() }
+            } label: {
+                HStack(spacing: T.space2) {
+                    if isLoading {
+                        ProgressView()
+                            .controlSize(.mini)
+                            .tint(tint)
+                    } else if let symbol {
+                        Image(systemName: symbol)
+                            .font(.app(size: T.FontSize.caption, weight: .semibold))
+                            .foregroundStyle(isUnavailable ? tint.opacity(0.78) : disabled ? nativeTertiaryLabel : tint)
+                    }
 
-                Text(title)
-                    .font(.app(size: T.FontSize.caption, weight: .semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                    .foregroundStyle(isUnavailable ? nativeSecondaryLabel : disabled ? nativeTertiaryLabel :
-                        (hovered ? nativePrimaryLabel : nativeSecondaryLabel))
+                    Text(title)
+                        .font(.app(size: T.FontSize.caption, weight: .semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .foregroundStyle(isUnavailable ? nativeSecondaryLabel : disabled ? nativeTertiaryLabel :
+                            (hovered ? nativePrimaryLabel : nativeSecondaryLabel))
+                }
+                .frame(maxWidth: .infinity)
+                .frame(height: 26)
+                .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
+                .background {
+                    RoundedRectangle(cornerRadius: 8, style: .continuous)
+                        .fill(Color(nsColor: .controlBackgroundColor).opacity(isDarkAppearance ? 0.85 : 0.95))
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .fill(hovered && !disabled ? nativeHoverFill.opacity(isDarkAppearance ? 0.45 : 0.25) : .clear)
+                        }
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 8, style: .continuous)
+                                .stroke(nativeControlBorder.opacity(isDarkAppearance ? 0.6 : 0.42), lineWidth: T.stroke)
+                        }
+                }
             }
-            .frame(maxWidth: .infinity)
-            .frame(height: 26)
-            .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-            .background {
-                RoundedRectangle(cornerRadius: 8, style: .continuous)
-                    .fill(Color(nsColor: .controlBackgroundColor).opacity(isDarkAppearance ? 0.85 : 0.95))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .fill(hovered && !disabled ? nativeHoverFill.opacity(isDarkAppearance ? 0.45 : 0.25) : .clear)
-                    }
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .stroke(nativeControlBorder.opacity(isDarkAppearance ? 0.6 : 0.42), lineWidth: T.stroke)
-                    }
-            }
-        }
-        .buttonStyle(.plain)
-        .disabled(disabled)
-        .opacity(isUnavailable ? 0.9 : disabled ? 0.78 : 1)
-        .help(helpText ?? title)
-        .accessibilityLabel(title)
-        .onHover { isHovering in
-            self.hoveredModeAction = isHovering ? id :
-                (self.hoveredModeAction == id ? nil : self.hoveredModeAction)
+            .buttonStyle(.plain)
+            .disabled(disabled)
+            .opacity(isUnavailable ? 0.9 : disabled ? 0.78 : 1)
+            .help(helpText ?? title)
+            .accessibilityLabel(title)
         }
     }
 
@@ -219,60 +212,61 @@ extension MenuBarRootView {
         let selected = appViewModel.currentMode == mode
         let switchingThisMode = switchingMode == mode
         let isEnabled = appViewModel.isModeSwitchEnabled && switchingMode == nil
-        let hovered = isEnabled && hoveredMode == mode
 
-        return Button {
-            guard appViewModel.isModeSwitchEnabled, switchingMode == nil,
-                  mode != appViewModel.currentMode else { return }
+        return MenuHover { isHovered in
+            let hovered = isEnabled && isHovered
+            Button {
+                guard appViewModel.isModeSwitchEnabled, switchingMode == nil,
+                      mode != appViewModel.currentMode else { return }
 
-            switchingMode = mode
-            Task { @MainActor in
-                await appViewModel.switchMode(to: mode)
-                switchingMode = nil
-            }
-        } label: {
-            ZStack(alignment: .bottom) {
-                HStack(spacing: T.space4) {
-                    if switchingThisMode {
-                        ProgressView()
-                            .controlSize(.small)
-                            .tint(self.segmentedAccentColor(style: style))
-                    } else {
-                        Image(systemName: symbol)
-                            .font(.app(size: T.FontSize.caption, weight: .bold))
-                            .foregroundStyle(self.segmentedIconColor(
+                switchingMode = mode
+                Task { @MainActor in
+                    await appViewModel.switchMode(to: mode)
+                    switchingMode = nil
+                }
+            } label: {
+                ZStack(alignment: .bottom) {
+                    HStack(spacing: T.space4) {
+                        if switchingThisMode {
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(self.segmentedAccentColor(style: style))
+                        } else {
+                            Image(systemName: symbol)
+                                .font(.app(size: T.FontSize.caption, weight: .bold))
+                                .foregroundStyle(self.segmentedIconColor(
+                                    style: style,
+                                    selected: selected,
+                                    hovered: hovered,
+                                    enabled: isEnabled))
+                        }
+
+                        Text(title)
+                            .font(.app(size: T.FontSize.caption, weight: .semibold))
+                            .lineLimit(1)
+                            .foregroundStyle(self.segmentedLabelColor(
                                 style: style,
                                 selected: selected,
                                 hovered: hovered,
                                 enabled: isEnabled))
                     }
-
-                    Text(title)
-                        .font(.app(size: T.FontSize.caption, weight: .semibold))
-                        .lineLimit(1)
-                        .foregroundStyle(self.segmentedLabelColor(
-                            style: style,
-                            selected: selected,
-                            hovered: hovered,
-                            enabled: isEnabled))
+                    .padding(.vertical, style.contentVerticalPadding)
+                    .frame(maxWidth: .infinity)
+                    .frame(height: style.rowHeight)
+                    .background(self.segmentedButtonBackground(
+                        style: style,
+                        selected: selected,
+                        hovered: hovered,
+                        enabled: isEnabled))
+                    .contentShape(RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous))
                 }
-                .padding(.vertical, style.contentVerticalPadding)
-                .frame(maxWidth: .infinity)
-                .frame(height: style.rowHeight)
-                .background(self.segmentedButtonBackground(
-                    style: style,
-                    selected: selected,
-                    hovered: hovered,
-                    enabled: isEnabled))
-                .contentShape(RoundedRectangle(cornerRadius: style.cornerRadius, style: .continuous))
             }
+            .buttonStyle(.plain)
+            .disabled(!isEnabled)
+            .opacity(isEnabled ? 1 : 0.94)
+            .animation(.snappy(duration: 0.18), value: appViewModel.currentMode)
+            .animation(.easeOut(duration: 0.12), value: hovered)
         }
-        .buttonStyle(.plain)
-        .disabled(!isEnabled)
-        .opacity(isEnabled ? 1 : 0.94)
-        .onHover { hoveredMode = self.nextHovered(current: hoveredMode, target: mode, isHovering: $0) }
-        .animation(.snappy(duration: 0.18), value: appViewModel.currentMode)
-        .animation(.easeOut(duration: 0.12), value: hoveredMode)
     }
 
     var topTabs: some View {
@@ -303,24 +297,24 @@ extension MenuBarRootView {
     func tabSegmentButton(_ tab: RootTab) -> some View {
         let style = SegmentedControlStyle.tab
         let selected = self.appViewModel.activeMenuTab == tab
-        let hovered = hoveredTab == tab
 
-        return Button {
-            self.selectTab(tab, animateIndicator: true)
-        } label: {
-            Text(self.tr(tab.titleKey))
-                .font(.app(size: T.FontSize.body, weight: selected ? .semibold : .medium))
-                .lineLimit(1)
-                .minimumScaleFactor(T.minimumScale)
-                .foregroundStyle(self.segmentedLabelColor(style: style, selected: selected, hovered: hovered))
-                .frame(maxWidth: .infinity)
-                .frame(height: style.rowHeight)
-                .contentShape(Rectangle())
+        return MenuHover { hovered in
+            Button {
+                self.selectTab(tab, animateIndicator: true)
+            } label: {
+                Text(self.tr(tab.titleKey))
+                    .font(.app(size: T.FontSize.body, weight: selected ? .semibold : .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(T.minimumScale)
+                    .foregroundStyle(self.segmentedLabelColor(style: style, selected: selected, hovered: hovered))
+                    .frame(maxWidth: .infinity)
+                    .frame(height: style.rowHeight)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(selected ? .isSelected : [])
+            .animation(.easeOut(duration: 0.12), value: hovered)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .onHover { hoveredTab = self.nextHovered(current: hoveredTab, target: tab, isHovering: $0) }
-        .animation(.easeOut(duration: 0.12), value: hoveredTab)
     }
 
     @ViewBuilder

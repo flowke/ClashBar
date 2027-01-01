@@ -243,7 +243,31 @@ extension RuntimeVisualStatus {
     }
 }
 
+struct MenuHover<Content: View>: View {
+    @State private var isHovered = false
+    @ViewBuilder let content: (Bool) -> Content
+
+    var body: some View {
+        self.content(self.isHovered)
+            .onHover { self.isHovered = $0 }
+    }
+}
+
+private struct MenuRowHover: ViewModifier {
+    @State private var isHovered = false
+
+    func body(content: Content) -> some View {
+        content
+            .background(content.nativeHoverRowBackground(self.isHovered))
+            .onHover { self.isHovered = $0 }
+    }
+}
+
 extension View {
+    func menuRowHover() -> some View {
+        self.modifier(MenuRowHover())
+    }
+
     var isDarkAppearance: Bool {
         // swiftlint:disable:next implicit_return
         NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
@@ -543,10 +567,6 @@ extension View {
             return self.nativePositive.opacity(T.Opacity.solid)
         }
         return self.nativeWarning.opacity(T.Opacity.solid)
-    }
-
-    func nextHovered<V: Equatable>(current: V?, target: V, isHovering: Bool) -> V? {
-        isHovering ? target : (current == target ? nil : current)
     }
 
     func machineStatusTint(_ status: MachineConnectionStatus) -> Color {

@@ -141,12 +141,18 @@ extension AppViewModel {
         }
     }
 
-    func refreshGroupLatency(_ group: ProxyGroup) async {
-        guard !Task.isCancelled, groupLatencyLoading.insert(group.name).inserted else { return }
-        defer { groupLatencyLoading.remove(group.name) }
+    private struct LatencyMeasurement {
+        let values: [String: Int]
+        let startedAt: Date
+        let completedAt = Date()
+    }
 
+    private func measureGroupLatency(_ group: ProxyGroup, batchID: UUID? = nil) async -> LatencyMeasurement? {
+        guard !Task.isCancelled else { return nil }
+        if let batchID, self.groupLatencyBatchID != batchID { return nil }
         let testURL = group.testUrl?.trimmedNonEmpty ?? defaultHealthcheckURL
         let timeout = group.timeout.flatMap { $0 > 0 ? $0 : nil } ?? defaultHealthcheckTimeoutMilliseconds
+        var measurement: LatencyMeasurement?
         await runRefresh {
             let client = try self.clientOrThrow()
             let generation = self.runtimeRefreshGeneration
@@ -164,25 +170,89 @@ extension AppViewModel {
             guard client === self.apiClient, generation == self.runtimeRefreshGeneration else {
                 throw CancellationError()
             }
-            self.applyMeasuredNodeDelays(group.measuredDelays(delays), startedAt: startedAt)
-            await self.refreshProxyGroups()
+            measurement = LatencyMeasurement(values: group.measuredDelays(delays), startedAt: startedAt)
         }
+        return measurement
+    }
+
+    func refreshGroupLatency(_ group: ProxyGroup) async {
+        guard !Task.isCancelled, self.groupLatencyLoading.insert(group.name).inserted else { return }
+        let generation = self.runtimeRefreshGeneration
+        defer {
+            if generation == self.runtimeRefreshGeneration { self.groupLatencyLoading.remove(group.name) }
+        }
+        guard let result = await self.measureGroupLatency(group), generation == self.runtimeRefreshGeneration else { return }
+        self.applyMeasurements([result])
+        await self.refreshProxyGroups()
     }
 
     func refreshAllGroupLatencies(includeHiddenGroups: Bool = false) async {
-        let modeScopedGroups = self.currentMode == .global
-            ? self.proxyGroups
-            : self.proxyGroups.filter { $0.name.caseInsensitiveCompare("GLOBAL") != .orderedSame }
-        let groups = includeHiddenGroups
-            ? modeScopedGroups
-            : modeScopedGroups.filter { $0.hidden != true }
-        await withTaskGroup(of: Void.self) { taskGroup in
-            for group in groups {
-                taskGroup.addTask { [weak self] in
-                    await self?.refreshGroupLatency(group)
-                }
+        guard !Task.isCancelled, self.groupLatencyBatchID == nil else { return }
+        let groups = self.proxyGroups.filter { group in
+            (self.currentMode == .global || group.name.caseInsensitiveCompare("GLOBAL") != .orderedSame) &&
+                (includeHiddenGroups || group.hidden != true) && !self.groupLatencyLoading.contains(group.name)
+        }
+        guard !groups.isEmpty else { return }
+        let batchID = UUID()
+        self.groupLatencyBatchID = batchID
+        var outstanding = Set(groups.map(\.name))
+        self.groupLatencyLoading.formUnion(outstanding)
+        var completed: [String] = []
+        var pending: [LatencyMeasurement] = []
+        var flushTask: Task<Void, Never>?
+        var measured = false
+
+        func flush() {
+            guard self.groupLatencyBatchID == batchID else { return }
+            self.applyMeasurements(pending)
+            self.groupLatencyLoading.subtract(completed)
+            outstanding.subtract(completed)
+            completed.removeAll(keepingCapacity: true)
+            pending.removeAll(keepingCapacity: true)
+            flushTask = nil
+        }
+
+        defer {
+            flushTask?.cancel()
+            if self.groupLatencyBatchID == batchID {
+                self.groupLatencyLoading.subtract(outstanding)
+                self.groupLatencyBatchID = nil
             }
         }
+
+        await withTaskGroup(of: (String, LatencyMeasurement?).self) { tasks in
+            var remaining = groups.makeIterator()
+            func scheduleNext() {
+                guard let group = remaining.next() else { return }
+                _ = tasks.addTaskUnlessCancelled { [weak self] in
+                    let result = await self?.measureGroupLatency(group, batchID: batchID)
+                    return (group.name, result)
+                }
+            }
+            for _ in 0..<5 { scheduleNext() }
+            for await (name, result) in tasks {
+                guard !Task.isCancelled, self.groupLatencyBatchID == batchID else {
+                    tasks.cancelAll()
+                    return
+                }
+                completed.append(name)
+                if let result {
+                    pending.append(result)
+                    measured = true
+                }
+                if flushTask == nil {
+                    flushTask = Task { @MainActor in
+                        do { try await Task.sleep(for: .milliseconds(120)) } catch { return }
+                        flush()
+                    }
+                }
+                scheduleNext()
+            }
+        }
+        guard !Task.isCancelled, self.groupLatencyBatchID == batchID else { return }
+        flushTask?.cancel()
+        flush()
+        if measured { await self.refreshProxyGroups() }
     }
 
     func isProxyLatencyTesting(group: String, node: String) -> Bool {
@@ -196,7 +266,7 @@ extension AppViewModel {
         self.proxyLatencyTesting.insert(key)
         defer { self.proxyLatencyTesting.remove(key) }
 
-        let proxyGroup = self.proxyGroups.first { $0.name == group }
+        let proxyGroup = self.proxyStore.groupsByName[group]
         let testURL = proxyGroup?.testUrl?.trimmedNonEmpty ?? defaultHealthcheckURL
         let timeout = proxyGroup?.timeout.flatMap { $0 > 0 ? $0 : nil } ?? defaultHealthcheckTimeoutMilliseconds
 
@@ -217,73 +287,63 @@ extension AppViewModel {
             guard client === self.apiClient, generation == self.runtimeRefreshGeneration else {
                 throw CancellationError()
             }
-            self.applyMeasuredNodeDelays([node: value], startedAt: startedAt)
+            self.applyMeasurements([LatencyMeasurement(values: [node: value], startedAt: startedAt)])
         }
     }
 
-    private func applyMeasuredNodeDelays(_ delays: [String: Int], startedAt: Date) {
-        guard !delays.isEmpty else { return }
-
-        let completedAt = Date()
+    private func applyMeasurements(_ measurements: [LatencyMeasurement]) {
+        guard !measurements.isEmpty else { return }
         var samples = self.proxyDelaySamples
-        for (name, delay) in delays {
-            var series = samples[name] ?? []
-            series.append(ProxyDelaySample(delay: delay, time: completedAt, startedAt: startedAt))
-            if series.count > ProxyDelayHistory.limit {
-                series = Array(series.suffix(ProxyDelayHistory.limit))
+        for measurement in measurements {
+            for (name, delay) in measurement.values {
+                let sample = ProxyDelaySample(delay: delay, time: measurement.completedAt, startedAt: measurement.startedAt)
+                var series = samples[name] ?? []
+                // A single-node test may have completed while this batch was buffered.
+                if let newer = series.firstIndex(where: {
+                    $0.startedAt != nil && ($0.time ?? .distantPast) > measurement.completedAt
+                }) {
+                    series.insert(sample, at: newer)
+                } else {
+                    series.append(sample)
+                }
+                if series.count > ProxyDelayHistory.limit {
+                    series = Array(series.suffix(ProxyDelayHistory.limit))
+                }
+                samples[name] = series
             }
-            samples[name] = series
         }
         self.proxyDelaySamples = samples
     }
 
-    func delayText(group: String, node: String, fallbackToGroupHistory: Bool = false) -> String {
-        guard let value = delayValue(
-            group: group,
-            node: node,
-            fallbackToGroupHistory: fallbackToGroupHistory)
-        else { return tr("ui.common.unknown") }
+    func delayText(for value: Int?) -> String {
+        guard let value else { return tr("ui.common.unknown") }
         if value == 0 {
             return tr("ui.common.timeout")
         }
         return tr("ui.common.latency_ms", value)
     }
 
-    func delayValue(group: String, node: String, fallbackToGroupHistory: Bool = false) -> Int? {
-        self.delaySamples(group: group, node: node, fallbackToGroupHistory: fallbackToGroupHistory).last
-    }
-
     func delaySamples(group: String, node: String, fallbackToGroupHistory: Bool = false) -> [Int] {
-        for name in self.proxySelectionChain(startingAt: node).reversed() {
-            if let samples = self.proxyDelaySamples[name], !samples.isEmpty {
-                return samples.map(\.delay)
-            }
+        var samples = self.resolvedDelayHistory(for: node)
+        if samples.isEmpty, fallbackToGroupHistory {
+            samples = self.resolvedDelayHistory(for: group)
         }
-        if fallbackToGroupHistory {
-            for name in self.proxySelectionChain(startingAt: group).reversed() {
-                if let samples = self.proxyDelaySamples[name], !samples.isEmpty {
-                    return samples.map(\.delay)
-                }
-            }
-        }
-        return []
+        return samples.map(\.delay)
     }
 
-    private func proxySelectionChain(startingAt start: String) -> [String] {
-        var chain: [String] = []
-        var current = start
-        var seen = Set<String>()
-        while seen.insert(current).inserted {
-            chain.append(current)
-            guard let nested = self.proxyGroups.first(where: { $0.name == current }),
-                  !nested.all.isEmpty,
-                  let next = nested.now?.trimmedNonEmpty
-            else {
-                break
-            }
+    func resolvedDelayHistory(for node: String) -> [ProxyDelaySample] {
+        var samples = self.proxyDelaySamples[node] ?? []
+        guard self.proxyStore.groupsByName[node] != nil else { return samples }
+
+        // Prefer the deepest measured selection, stopping before a cycle repeats.
+        var current = node
+        var seen: Set<String> = [node]
+        while let group = self.proxyStore.groupsByName[current], !group.all.isEmpty,
+              let next = group.now?.trimmedNonEmpty, seen.insert(next).inserted {
+            if let history = self.proxyDelaySamples[next], !history.isEmpty { samples = history }
             current = next
         }
-        return chain
+        return samples
     }
 
     func controllerHost() -> String {

@@ -3,8 +3,13 @@ import Foundation
 
 @MainActor
 final class ProxyStore: ObservableObject {
+    private(set) var groupsByName: [String: ProxyGroup] = [:]
     var proxyGroups: [ProxyGroup] = [] {
-        willSet { self.publishChangeIfNeeded(current: self.proxyGroups, next: newValue) }
+        willSet {
+            guard self.proxyGroups != newValue else { return }
+            self.objectWillChange.send()
+            self.groupsByName = Dictionary(newValue.map { ($0.name, $0) }, uniquingKeysWith: { first, _ in first })
+        }
     }
 
     var groupLatencyLoading: Set<String> = [] {

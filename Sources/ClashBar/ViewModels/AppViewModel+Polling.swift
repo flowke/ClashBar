@@ -2,19 +2,24 @@ import Foundation
 
 @MainActor
 extension AppViewModel {
-    func startPolling() {
+    func startPolling(refreshImmediately: Bool = true) {
         self.teardownStreams()
-        self.ensurePeriodicTasksForCurrentVisibility()
         self.updateDataAcquisitionPolicy()
+        if refreshImmediately, self.isPanelPresented || self.isDashboardPresented {
+            self.scheduleRefreshForActivatedTab(self.activeMenuTab, opening: true)
+        }
     }
 
     func cancelPolling() {
         self.runtimeRefreshGeneration += 1
-        self.activatedTabRefreshGeneration += 1
+        self.groupLatencyBatchID = nil
+        self.groupLatencyLoading = []
         self.teardownStreams()
     }
 
     private func teardownStreams() {
+        self.activatedTabRefreshTask?.cancel()
+        self.activatedTabRefreshTask = nil
         mediumFrequencyTask?.cancel()
         lowFrequencyTask?.cancel()
         for kind in StreamKind.allCases {
@@ -30,15 +35,11 @@ extension AppViewModel {
         operation: @escaping (AppViewModel) async -> Void) -> Task<Void, Never>
     {
         Task { [weak self] in
-            guard let self else { return }
-            while !Task.isCancelled {
-                await operation(self)
-                do {
-                    let interval = max(1_000_000_000, intervalProvider(self))
-                    try await Task.sleep(nanoseconds: interval)
-                } catch {
-                    return
-                }
+            // Opening a surface already requests its first snapshot.
+            while !Task.isCancelled, let interval = self.map(intervalProvider) {
+                do { try await Task.sleep(nanoseconds: max(1_000_000_000, interval)) } catch { return }
+                guard let self, !Task.isCancelled else { return }
+                if self.activatedTabRefreshTask == nil { await operation(self) }
             }
         }
     }
@@ -80,6 +81,8 @@ extension AppViewModel {
         guard isPanelPresented != presented else { return }
         isPanelPresented = presented
         if !presented {
+            self.activatedTabRefreshTask?.cancel()
+            self.activatedTabRefreshTask = nil
             cancelProxyPortsAutoSave()
             if !self.isDashboardPresented {
                 self.resetTrafficTotalsForHiddenPanel()
@@ -94,7 +97,10 @@ extension AppViewModel {
         self.refreshManagedCoreMetadata()
         self.checkForCoreUpdateIfNeeded()
         self.flushPendingTrafficSnapshotIfNeeded(immediately: true)
-        self.scheduleRefreshForActivatedTab(activeMenuTab)
+        self.scheduleRefreshForActivatedTab(activeMenuTab, opening: true)
+
+        guard Date() >= self.nextPanelUpdateCheck else { return }
+        self.nextPanelUpdateCheck = Date().addingTimeInterval(300)
         Task { [weak self] in
             guard let self else { return }
             await self.refreshLatestAppRelease()
@@ -126,12 +132,28 @@ extension AppViewModel {
         if self.isPanelPresented { self.scheduleRefreshForActivatedTab(tab) }
     }
 
-    private func scheduleRefreshForActivatedTab(_ tab: RootTab) {
-        activatedTabRefreshGeneration += 1
-        let generation = activatedTabRefreshGeneration
-        Task { [weak self] in
-            guard let self else { return }
-            await self.refreshForActivatedTab(tab, generation: generation)
+    private func scheduleRefreshForActivatedTab(_ tab: RootTab, opening: Bool = false) {
+        self.activatedTabRefreshTask?.cancel()
+        self.activatedTabRefreshTask = Task { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            defer {
+                if !Task.isCancelled { self.activatedTabRefreshTask = nil }
+            }
+            guard !self.isSwitchingCoreBinary, self.isRemoteTarget || self.processManager.isRunning else { return }
+
+            if tab == .rules {
+                async let rules: Void = self.refreshProvidersAndRules()
+                if opening { await self.refreshMediumFrequency() }
+                await rules
+                return
+            }
+            if opening || tab == .proxy || tab == .system {
+                await self.refreshMediumFrequency()
+            }
+            guard !Task.isCancelled else { return }
+            if tab == .system, !self.isRemoteTarget, self.hasSystemProxyOpenIntent {
+                await self.refreshSystemProxyStatus()
+            }
         }
     }
 
@@ -192,41 +214,6 @@ extension AppViewModel {
         self.applyStreamPolicy(policy)
     }
 
-    func refreshForActivatedTab(_ tab: RootTab, generation: Int? = nil) async {
-        guard !self.isSwitchingCoreBinary else { return }
-        guard self.isRemoteTarget || self.processManager.isRunning else { return }
-
-        func shouldContinueRefresh() -> Bool {
-            guard let generation else { return true }
-            return generation == activatedTabRefreshGeneration
-        }
-
-        guard shouldContinueRefresh() else { return }
-
-        switch tab {
-        case .proxy:
-            await self.refreshMediumFrequency()
-            guard shouldContinueRefresh() else { return }
-            if proxyProvidersDetail.isEmpty || ruleItems.isEmpty {
-                await refreshProvidersAndRules()
-            }
-        case .rules:
-            await refreshProvidersAndRules()
-        case .serviceCheck:
-            break
-        case .connections:
-            await self.refreshConnections()
-        case .logs:
-            break
-        case .system:
-            await self.refreshMediumFrequency()
-            guard shouldContinueRefresh() else { return }
-            if !self.isRemoteTarget, self.hasSystemProxyOpenIntent {
-                await self.refreshSystemProxyStatus()
-            }
-        }
-    }
-
     private func fetchProxyProvidersSummarySafely(client: any MihomoAPITransporting) async
     -> (providers: [String: ProviderDetail], error: Error?) {
         do {
@@ -246,18 +233,18 @@ extension AppViewModel {
 
             if self.activeMenuTab == .proxy {
                 async let proxyGroupsTask: ProxyGroupsResponse = client.request(.proxies)
-                async let providersTask = self.fetchProxyProvidersSummarySafely(client: client)
+                let providersResult = await self.fetchProxyProvidersSummarySafely(client: client)
+                try Task.checkCancellation()
+                guard context == self.runtimeRefreshContext else { throw CancellationError() }
+                self.noteProxyProvidersAPIAvailability(error: providersResult.error)
+                if providersResult.error == nil {
+                    self.applyProxyProviders(providersResult.providers)
+                }
 
-                let (versionInfo, configSnapshot, resolvedGroups, providersResult) = try await (
-                    versionTask,
-                    configTask,
-                    proxyGroupsTask,
-                    providersTask)
-
+                let (versionInfo, configSnapshot, resolvedGroups) = try await (versionTask, configTask, proxyGroupsTask)
                 let ports = try await self.resolvePresentationPorts(for: context)
                 if self.version != versionInfo.version { self.version = versionInfo.version }
                 self.applyRuntimeConfigSnapshot(configSnapshot, configuredPorts: ports)
-                self.noteProxyProvidersAPIAvailability(error: providersResult.error)
                 self.applyProxyGroupsResponse(
                     resolvedGroups,
                     proxyProviders: providersResult.providers)
@@ -344,9 +331,11 @@ extension AppViewModel {
     }
 
     func clearProxyPresentation() {
+        self.runtimeRefreshGeneration += 1
         proxyGroups = []
         proxyDelaySamples = [:]
         proxyNodeTypes = [:]
+        groupLatencyBatchID = nil
         groupLatencyLoading = []
         proxyLatencyTesting = []
         providerProxyCount = 0
@@ -376,7 +365,6 @@ extension AppViewModel {
 
         memory = MemorySnapshot(inuse: 0)
 
-        groupLatencyLoading.removeAll(keepingCapacity: false)
         proxyLatencyTesting.removeAll(keepingCapacity: false)
 
         providerRuleCount = 0
@@ -416,20 +404,13 @@ extension AppViewModel {
 
     private func refreshLowFrequency() async {
         switch activeMenuTab {
-        case .proxy:
-            await refreshProvidersAndRules()
-            if !self.isRemoteTarget {
-                await self.refreshSystemProxyStatus()
-            }
         case .rules:
             await refreshProvidersAndRules()
-        case .serviceCheck:
-            break
-        case .system:
+        case .proxy, .system:
             if !self.isRemoteTarget {
                 await self.refreshSystemProxyStatus()
             }
-        case .connections, .logs:
+        case .serviceCheck, .connections, .logs:
             break
         }
     }

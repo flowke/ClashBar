@@ -8,8 +8,6 @@ struct RulesTabView: TranslatingView {
     @EnvironmentObject var proxyStore: ProxyStore
     @StateObject private var viewModel = RulesViewModel()
     @AppStorage("clashbar.rules.group_by_policy.v1") private var storedGroupByPolicy = false
-    @State private var hoveredRuleKey: String?
-    @State private var hoveredGroupPolicy: String?
     @State private var expandedPolicies: Set<String> = []
 
     var body: some View {
@@ -162,7 +160,7 @@ struct RulesTabView: TranslatingView {
     func flatRulesList(visibleRules: [RuleItem], providerLookup: [String: ProviderDetail]) -> some View {
         LazyVStack(spacing: 0) {
             ForEach(Array(visibleRules.enumerated()), id: \.offset) { index, rule in
-                self.rulesRow(rule: rule, rowKey: "\(index)", providerLookup: providerLookup)
+                self.rulesRow(rule: rule, providerLookup: providerLookup)
 
                 if index < visibleRules.count - 1 {
                     self.hairline
@@ -179,10 +177,9 @@ struct RulesTabView: TranslatingView {
                 self.hairline
 
                 if self.expandedPolicies.contains(group.policy) {
-                    ForEach(Array(group.rules.enumerated()), id: \.offset) { index, rule in
+                    ForEach(Array(group.rules.enumerated()), id: \.offset) { _, rule in
                         self.rulesRow(
                             rule: rule,
-                            rowKey: "\(group.policy)#\(index)",
                             providerLookup: providerLookup,
                             showsPolicy: false)
 
@@ -195,40 +192,39 @@ struct RulesTabView: TranslatingView {
 
     func policyGroupHeader(_ group: RuleGroup) -> some View {
         let expanded = self.expandedPolicies.contains(group.policy)
-        let hovered = self.hoveredGroupPolicy == group.policy
         let name = group.policy.trimmedNonEmpty ?? self.tr("ui.common.na")
 
-        return Button {
-            self.toggleGroup(group.policy)
-        } label: {
-            HStack(spacing: 0) {
-                Image(systemName: expanded ? "chevron.down" : "chevron.right")
-                    .font(.app(size: T.FontSize.caption, weight: .bold))
-                    .foregroundStyle(hovered ? nativePrimaryLabel : nativeSecondaryLabel)
-                    .frame(width: 24, alignment: .leading)
+        return MenuHover { hovered in
+            Button {
+                self.toggleGroup(group.policy)
+            } label: {
+                HStack(spacing: 0) {
+                    Image(systemName: expanded ? "chevron.down" : "chevron.right")
+                        .font(.app(size: T.FontSize.caption, weight: .bold))
+                        .foregroundStyle(hovered ? nativePrimaryLabel : nativeSecondaryLabel)
+                        .frame(width: 24, alignment: .leading)
 
-                Text(name)
-                    .font(.app(size: T.FontSize.body, weight: .semibold))
-                    .foregroundStyle(nativePrimaryLabel)
-                    .lineLimit(1)
-                    .truncationMode(.tail)
+                    Text(name)
+                        .font(.app(size: T.FontSize.body, weight: .semibold))
+                        .foregroundStyle(nativePrimaryLabel)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
 
-                Spacer(minLength: T.space4)
+                    Spacer(minLength: T.space4)
 
-                Text("\(group.rules.count)")
-                    .font(.app(size: T.FontSize.caption, weight: .bold))
-                    .foregroundStyle(nativeSecondaryLabel)
-                    .padding(.horizontal, T.space6)
-                    .padding(.vertical, T.space1)
-                    .background(nativeBadgeCapsule())
+                    Text("\(group.rules.count)")
+                        .font(.app(size: T.FontSize.caption, weight: .bold))
+                        .foregroundStyle(nativeSecondaryLabel)
+                        .padding(.horizontal, T.space6)
+                        .padding(.vertical, T.space1)
+                        .background(nativeBadgeCapsule())
+                }
+                .padding(.horizontal, T.space4)
+                .frame(height: T.rowHeight)
+                .background(nativeHoverRowBackground(hovered))
             }
-            .padding(.horizontal, T.space4)
-            .frame(height: T.rowHeight)
-            .background(nativeHoverRowBackground(hovered))
+            .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
-        .onHover { self.hoveredGroupPolicy = self.nextHovered(
-            current: self.hoveredGroupPolicy, target: group.policy, isHovering: $0) }
     }
 
     private func toggleGroup(_ policy: String) {
@@ -265,11 +261,9 @@ struct RulesTabView: TranslatingView {
 
     func rulesRow(
         rule: RuleItem,
-        rowKey: String,
         providerLookup: [String: ProviderDetail],
         showsPolicy: Bool = true) -> some View
     {
-        let hovered = self.hoveredRuleKey == rowKey
         let typeText = (rule.type.trimmedNonEmpty ?? self.tr("ui.common.na")).uppercased()
         let targetText = rule.payload.trimmedNonEmpty ?? self.tr("ui.common.na")
         let policyText = rule.proxy.trimmedNonEmpty ?? self.tr("ui.common.na")
@@ -328,9 +322,7 @@ struct RulesTabView: TranslatingView {
         }
         .padding(.horizontal, T.space4)
         .frame(height: T.rowHeight)
-        .background(nativeHoverRowBackground(hovered))
-        .onHover { self.hoveredRuleKey = self.nextHovered(
-            current: self.hoveredRuleKey, target: rowKey, isHovering: $0) }
+        .menuRowHover()
     }
 
     func ruleTypeIcon(for type: String) -> (symbol: String, color: Color) {

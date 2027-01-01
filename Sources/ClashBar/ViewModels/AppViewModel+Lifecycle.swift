@@ -424,8 +424,8 @@ extension AppViewModel {
         apiStatus = .unknown
         resetTrafficPresentation()
         ensureAPIClient()
-        startPolling()
-        await refreshFromAPI(includeSlowCalls: false)
+        startPolling(refreshImmediately: false)
+        await refreshFromAPI(includeSlowCalls: self.isPanelPresented && self.activeMenuTab == .rules)
         guard self.isCurrentCoreBootstrap(bootstrapID) else { return }
 
         await self.syncEditableSettingsOverlayForCoreBootstrap(

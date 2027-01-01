@@ -87,7 +87,6 @@ struct ProxyTabView: TranslatingView {
 
     @State var copiedProxyCommandTarget: ProxyCommandCopyTarget?
     @State var proxyCommandCopyResetTask: Task<Void, Never>?
-    @State var hoveredProviderName: String?
 
     var body: some View {
         self.proxyTabBody

@@ -231,7 +231,7 @@ final class StatusItemController: NSObject {
     private var popoverAnchorContext: PanelAnchorContext?
     private var popoverHostingController: NSHostingController<StatusItemPopoverRootView>?
     private var bannerHostingController: NSHostingController<StatusItemBannerRootView>?
-    private var panelStabilizationTask: Task<Void, Never>?
+    private var panelLayoutTask: Task<Void, Never>?
     private var bannerDismissTask: Task<Void, Never>?
 
     private let iconOnlyRefreshInterval: TimeInterval = 0.12
@@ -289,8 +289,8 @@ final class StatusItemController: NSObject {
         self.appearanceCancellable?.cancel()
         self.refreshWorkItem?.cancel()
         self.refreshWorkItem = nil
-        self.panelStabilizationTask?.cancel()
-        self.panelStabilizationTask = nil
+        self.panelLayoutTask?.cancel()
+        self.panelLayoutTask = nil
         self.bannerDismissTask?.cancel()
         self.bannerDismissTask = nil
         self.appViewModel.remoteConfigImportAnchorContextProvider = nil
@@ -358,8 +358,7 @@ final class StatusItemController: NSObject {
         NSApp.activate(ignoringOtherApps: true)
         self.panel.makeKeyAndOrderFront(nil)
         self.placePopoverPanel()
-        self.suppressPanelScrollIndicators()
-        self.schedulePanelStabilizationPasses()
+        self.schedulePanelLayoutCheck()
         self.startGlobalMonitor()
         self.viewModel.setPanelPresented(true)
     }
@@ -368,8 +367,8 @@ final class StatusItemController: NSObject {
     private func closePopover(_ sender: Any?) {
         self.panel.orderOut(sender)
         self.popoverAnchorContext = nil
-        self.panelStabilizationTask?.cancel()
-        self.panelStabilizationTask = nil
+        self.panelLayoutTask?.cancel()
+        self.panelLayoutTask = nil
         self.stopGlobalMonitor()
         self.unloadPopoverContent()
         self.viewModel.setPanelPresented(false)
@@ -410,7 +409,6 @@ final class StatusItemController: NSObject {
             self.popoverHostingController?.rootView = self.popoverRootView
         }
         self.panel.contentViewController = self.popoverHostingController
-        self.suppressPanelScrollIndicators()
     }
 
     private func unloadPopoverContent() {
@@ -633,35 +631,25 @@ final class StatusItemController: NSObject {
         let frame = NSRect(origin: origin, size: targetSize)
         guard frame != self.panel.frame else { return }
         self.panel.setFrame(frame, display: true, animate: false)
-        self.suppressPanelScrollIndicators()
+        self.schedulePanelLayoutCheck()
     }
 
-    private func schedulePanelStabilizationPasses() {
-        self.panelStabilizationTask?.cancel()
-        self.panelStabilizationTask = Task { @MainActor [weak self] in
-            for pass in 0..<11 {
-                try? await Task.sleep(nanoseconds: pass == 0 ? 16_000_000 : 40_000_000)
-
-                guard !Task.isCancelled, let self, self.panel.isVisible else {
-                    return
-                }
-
-                if pass < 3 {
-                    self.placePopoverPanel()
-                }
-
-                self.suppressPanelScrollIndicators()
-            }
+    // Coalesce sizing and presentation in the same turn. SwiftUI installs its
+    // scroll views during layout, after the hosting controller is attached.
+    private func schedulePanelLayoutCheck() {
+        guard self.panelLayoutTask == nil else { return }
+        self.panelLayoutTask = Task { @MainActor [weak self] in
+            guard !Task.isCancelled, let self else { return }
+            self.panelLayoutTask = nil
+            guard self.panel.isVisible else { return }
+            self.placePopoverPanel()
+            ScrollIndicatorPolicy.suppressRecursively(in: self.panel.contentView)
         }
-    }
-
-    private func suppressPanelScrollIndicators() {
-        ScrollIndicatorPolicy.suppressRecursively(in: self.panel.contentView)
     }
 
     private func placePopoverPanel() {
         guard let origin = self.resolvedPanelOrigin(panelSize: self.panel.frame.size) else { return }
-        self.panel.setFrameOrigin(origin)
+        if self.panel.frame.origin != origin { self.panel.setFrameOrigin(origin) }
     }
 
     private func resolvedPanelOrigin(panelSize: NSSize) -> NSPoint? {

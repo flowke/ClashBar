@@ -75,7 +75,6 @@ final class ConnectionsViewModel: ObservableObject {
     @Published var filterText: String = ""
     @Published var transportFilter: ConnectionsTransportFilter = .all
     @Published var sortOption: ConnectionsSortOption = .default
-    @Published var hoveredConnectionID: String?
     @Published private(set) var visibleConnections: [ConnectionSummary] = []
 
     init() {}

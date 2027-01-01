@@ -514,6 +514,7 @@ final class AppViewModel: ObservableObject {
     let configProxyPortCache = ConfigProxyPortCache()
     var apiClient: MihomoAPIService?
     var runtimeRefreshGeneration = 0
+    var groupLatencyBatchID: UUID?
 
     var mediumFrequencyTask: Task<Void, Never>?
     var lowFrequencyTask: Task<Void, Never>?
@@ -554,7 +555,8 @@ final class AppViewModel: ObservableObject {
     var proxyProvidersAPIUnavailableLogged = false
     var lastAPIRefreshErrorFingerprint: String?
     var didStart = false
-    var activatedTabRefreshGeneration: Int = 0
+    var activatedTabRefreshTask: Task<Void, Never>?
+    var nextPanelUpdateCheck = Date.distantPast
     var configFileSignatureSnapshot: [String: ConfigFileSignature] = [:]
     var pendingConfigChangeRestart = false
     var isLatestAppReleaseCheckInFlight = false
