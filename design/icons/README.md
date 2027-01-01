@@ -2,7 +2,7 @@
 
 ## 当前定稿
 
-应用图标采用 [橙色探头](peek-cat/app.svg)，深蓝猫趴在橙红斜边上。上方亮橙为 `#FF712E`，斜边下方为 `#F94722`。AppKit 使用 `BrandAppIcon`，Xcode 使用 `AppIcon.appiconset`，打包流程从同一张 1024 px 主图生成 [ClashBar.icns](ClashBar.icns)。[Iconset](ClashBar.iconset/) 保存各尺寸 PNG。
+应用图标采用 [搭爪](peek-cat/app.svg)，深蓝猫从斜边后探出。这个 SVG 保存当前启用的配色。AppKit 使用 `BrandAppIcon`，Xcode 使用 `AppIcon.appiconset`，打包流程从同一张 1024 px 主图生成 [ClashBar.icns](ClashBar.icns)。[Iconset](ClashBar.iconset/) 保存各尺寸 PNG。
 
 菜单栏使用透明单色模板，系统按外观着色。图标高度 18 pt，普通槽宽 24 pt，TUN 槽宽 28 pt。弹出面板左上角的 40 pt 图标与菜单栏共用状态和轮廓。
 
@@ -13,9 +13,27 @@
 | [TUN](peek-cat/tun.svg) | 右下角闪电 | 翡翠绿 |
 | [异常](peek-cat/warning.svg) | 右下角警告三角 | 琥珀黄 |
 
+## 应用图标配色
+
+| 配色母稿 | 切换参数 | 上方底色 | 斜边底色 |
+| --- | --- | --- | --- |
+| [原版 · 橙红](peek-cat/palettes/orange.svg) | `orange` | `#FF712E` | `#F94722` |
+| [A · 蜜杏](peek-cat/palettes/apricot.svg) | `apricot` | `#FFBC79` | `#FF8044` |
+| [B · 珊瑚](peek-cat/palettes/coral.svg) | `coral` | `#FF8F78` | `#F54850` |
+| [C · 山茶粉](peek-cat/palettes/camellia.svg) | `camellia` | `#FFB1C6` | `#ED5B87` |
+| [D · 薄荷](peek-cat/palettes/mint.svg) | `mint` | `#86E6CD` | `#22B6A3` |
+| [E · 晴空](peek-cat/palettes/sky.svg) | `sky` | `#82CDFF` | `#4281F4` |
+| [F · 藤紫](peek-cat/palettes/wisteria.svg) | `wisteria` | `#C6B6FF` | `#8B72F2` |
+
+在仓库根目录运行以下命令即可应用晴空。把 `sky` 换成表中的参数即可切换，脚本会更新当前主稿并重新生成应用图标资源。
+
+```bash
+bash design/icons/build-app-icon-assets.sh sky
+```
+
 ## 导出
 
-在仓库根目录运行 `bash design/icons/build-app-icon-assets.sh`，从 [SVG 母稿](peek-cat/) 生成应用、菜单栏和面板资源。脚本自动调用 `build-header-assets.swift`。同一套资源用于 Xcode 和 SwiftPM。单独验证打包图标时可运行 `PREPARE_MIHOMO_BINARY=0 Scripts/preprocess.sh`。
+在仓库根目录运行 `bash design/icons/build-app-icon-assets.sh`，从当前 [SVG 母稿](peek-cat/) 生成应用、菜单栏和面板资源。脚本自动调用 `build-header-assets.swift`。同一套资源用于 Xcode 和 SwiftPM。单独验证打包图标时可运行 `PREPARE_MIHOMO_BINARY=0 Scripts/preprocess.sh`。
 
 ## 历史方案
 
